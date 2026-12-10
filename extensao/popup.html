@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Fila GLPI</title>
+  <style>
+    body { font-family: Arial, sans-serif; width: 340px; padding: 14px; }
+    label { display: block; margin-top: 12px; font-weight: bold; }
+    input, textarea { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; }
+    button { margin-top: 14px; width: 100%; padding: 10px; background: #16a34a; color: white; border: 0; border-radius: 8px; }
+    small { color: #555; }
+  </style>
+</head>
+<body>
+  <h2>Fila GLPI</h2>
+  <label><input type="checkbox" id="ativo" style="width:auto"> Ativar leitura automática</label>
+  <label for="endpoint">URL do Apps Script</label>
+  <input id="endpoint">
+  <label for="intervalo">Intervalo em segundos</label>
+  <input id="intervalo" type="number" min="15" step="15">
+  <label for="tecnicos">Técnicos da equipe</label>
+  <textarea id="tecnicos" rows="6" placeholder="Um nome por linha, igual ao GLPI"></textarea>
+  <small>Se deixar vazio, conta todos os técnicos. Chamados sem técnico continuam na fila.</small>
+  <button id="salvar">Salvar</button>
+  <p id="msg"></p>
+  <script src="popup.js"></script>
+</body>
+</html>

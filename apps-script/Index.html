@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle de Fila de Chamados</title>
+<style>
+:root{--bg:#0b1220;--panel:#111a2e;--panel2:#16223c;--line:#24314f;--text:#e8eefc;--muted:#93a4c4;--green:#22c55e;--amber:#f59e0b;--red:#ef4444;--blue:#38bdf8}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:radial-gradient(1000px 500px at 80% -10%,#1d3a6e55,transparent),var(--bg);color:var(--text)}
+header{position:sticky;top:0;z-index:5;backdrop-filter:blur(10px);background:#0b1220dd;border-bottom:1px solid var(--line);padding:16px 24px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
+h1{margin:0;font-size:22px;letter-spacing:.2px}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.live{display:inline-flex;align-items:center;gap:7px;color:var(--green);font-weight:600}.dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 5px #22c55e22;animation:pulse 1.6s infinite}@keyframes pulse{50%{box-shadow:0 0 0 9px #22c55e11}}
+main{max-width:1320px;margin:auto;padding:22px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.card,.panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 12px 30px #0003}
+.card small{color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-size:11px}.num{font-size:40px;font-weight:800;margin-top:6px}
+.card.alerta{border-color:#ef444466}.card.alerta .num{color:var(--red)}
+.grid{display:grid;grid-template-columns:1fr 1.6fr;gap:14px;margin-top:14px}@media(max-width:900px){.grid{grid-template-columns:1fr}}
+h2{margin:0 0 14px;font-size:17px}table{width:100%;border-collapse:collapse}th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.07em;text-align:left}
+th,td{padding:11px 8px;border-bottom:1px solid var(--line);vertical-align:top}tr:hover td{background:#ffffff06}
+.badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600}.novo{background:#f59e0b22;color:#fbbf24}.atend{background:#38bdf822;color:#7dd3fc}.ok{background:#22c55e22;color:#86efac}
+.bar{height:7px;background:#ffffff14;border-radius:99px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--green))}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:12px}input,select,button{border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:#0d1628;color:var(--text);font:inherit}
+button{cursor:pointer;background:#1c2b4a}button:hover{border-color:var(--blue)}button.primary{background:var(--green);color:#052e16;border-color:transparent;font-weight:700}
+.parado{color:var(--red);font-weight:800}.muted{color:var(--muted)}footer{color:var(--muted);font-size:12px;padding:0 22px 22px;max-width:1320px;margin:auto}
+@media(max-width:700px){th:nth-child(3),td:nth-child(3){display:none}main{padding:14px}}
+</style>
+</head>
+<body>
+<header>
+<div><h1>Controle de Fila de Chamados</h1><div class="sub">SEU GRUPO TÉCNICO · <span class="live"><span class="dot"></span>AO VIVO</span> · <span id="atualizado">carregando…</span></div></div>
+<div class="toolbar" style="margin:0"><button onclick="carregar()">Atualizar</button><button onclick="exportar()">Exportar CSV</button><button onclick="resetar()">Novo dia (resetar)</button><button onclick="modoTv()">Modo TV</button></div>
+</header>
+<main>
+<div class="cards">
+<div class="card"><small>Aguardando</small><div class="num" id="aguardando">–</div><div class="muted">sem técnico atribuído</div></div>
+<div class="card"><small>Em atendimento</small><div class="num" id="atendimento">–</div><div class="muted">com técnico da equipe</div></div>
+<div class="card"><small>Concluídos hoje</small><div class="num" id="concluidos">–</div><div class="muted">solucionados no dia</div></div>
+<div class="card alerta"><small>Parados sem técnico</small><div class="num" id="parados">–</div><div class="muted">aguardando há 4h ou mais</div></div>
+<div class="card alerta"><small>SLA vencido</small><div class="num" id="slaVencido">–</div><div class="muted">alta 30min · média 240min</div></div>
+<div class="card"><small>Técnicos ativos</small><div class="num" id="tecnicos">–</div><div class="muted">com chamados no painel</div></div>
+</div>
+<div class="grid">
+<section class="panel"><h2>Carga por técnico</h2><table><thead><tr><th>Técnico</th><th>Em atend.</th><th>Assumidos</th><th>Concluídos</th></tr></thead><tbody id="porTecnico"></tbody></table></section>
+<section class="panel"><h2>Chamados</h2>
+<div class="toolbar"><input id="busca" placeholder="Buscar número, título ou técnico…" oninput="renderizar()" style="flex:1;min-width:200px">
+<select id="filtro" onchange="renderizar()"><option value="">Todos os status</option><option value="aguardando">Aguardando</option><option value="atendimento">Em atendimento</option><option value="concluido">Concluídos</option><option value="parado">Parados</option><option value="sla">SLA vencido</option></select></div>
+<div style="max-height:520px;overflow:auto"><table><thead><tr><th>Número</th><th>Título</th><th>Status</th><th>Técnico</th><th>Prioridade</th><th>SLA</th><th>Espera</th></tr></thead><tbody id="chamados"></tbody></table></div></section>
+</div>
+<section class="panel" style="margin-top:14px"><h2>Relatório da operação</h2>
+<div class="toolbar"><button onclick="relatorio(7)">Últimos 7 dias</button><button onclick="relatorio(30)">Últimos 30 dias</button></div>
+<div id="relatorio" class="muted">Escolha o período para ver concluídos por técnico e SLA.</div></section>
+</main>
+<div id="tv" style="display:none;position:fixed;inset:0;background:#0b1220;z-index:50;padding:40px;text-align:center" onclick="this.style.display='none'"><h1 style="font-size:42px">Fila da equipe</h1><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px;margin-top:40px"><div class="card"><small>Aguardando</small><div class="num" style="font-size:90px" id="tvAguardando">–</div></div><div class="card"><small>Em atendimento</small><div class="num" style="font-size:90px" id="tvAtendimento">–</div></div><div class="card"><small>Concluídos hoje</small><div class="num" style="font-size:90px" id="tvConcluidos">–</div></div><div class="card alerta"><small>SLA vencido</small><div class="num" style="font-size:90px" id="tvSla">–</div></div></div><div id="tvColunas" style="display:flex;gap:48px;justify-content:center;align-items:flex-start;flex-wrap:wrap;margin-top:36px"><div><div id="tvPizza" style="width:320px;height:320px;border-radius:50%;margin:36px auto;background:#24314f"></div><div id="tvLegenda" style="font-size:22px"></div></div><div id="tvTecnicos" style="text-align:left;min-width:420px;flex:1;max-width:700px"></div></div><p class="muted">Clique para sair</p></div>
+<footer>Atualização automática a cada 15 segundos. Chamado que sai da fila “Não solucionado” é contabilizado como concluído para o técnico atribuído.</footer>
+<script>
+var ESTADO=null;
+function carregar(){google.script.run.withSuccessHandler(mostrar).withFailureHandler(erro).obterEstadoComLeitura();}
+function resetar(){if(!confirm('Apagar todos os chamados e zerar o painel?'))return;google.script.run.withSuccessHandler(mostrar).withFailureHandler(erro).resetarPainel();}
+function mostrar(estado){ESTADO=estado;var ult=estado.ultimaLeitura?new Date(estado.ultimaLeitura):null;var seg=ult?Math.round((Date.now()-ult)/1000):null;
+document.getElementById('atualizado').innerHTML=seg===null?'sem leitura da extensão ainda':(seg>120?'<b style="color:#ef4444">⚠ tela do GLPI sem atualizar há '+Math.round(seg/60)+' min</b>':'última leitura há '+seg+'s');
+aguardando.textContent=estado.resumo.aguardando;atendimento.textContent=estado.resumo.emAtendimento;concluidos.textContent=estado.resumo.concluidosHoje;parados.textContent=estado.resumo.parados;tecnicos.textContent=estado.resumo.tecnicosAtivos;slaVencido.textContent=estado.chamados.filter(function(c){return slaRestante(c)<0;}).length;
+var max=Math.max.apply(null,estado.porTecnico.map(function(t){return t.emAtendimento;}).concat([1]));
+porTecnico.innerHTML=estado.porTecnico.map(function(t){return '<tr><td>'+esc(t.tecnico)+'<div class="bar"><i style="width:'+(t.emAtendimento/max*100)+'%"></i></div></td><td>'+t.emAtendimento+'</td><td>'+t.assumidosHoje+'</td><td>'+t.concluidosHoje+'</td></tr>';}).join('')||'<tr><td colspan="4" class="muted">Nenhum técnico com chamado ainda.</td></tr>';
+renderizar();if(document.getElementById('tv').style.display==='block')modoTv();}
+function renderizar(){if(!ESTADO)return;var q=busca.value.toLowerCase(),f=filtro.value;
+var lista=ESTADO.chamados.filter(function(c){var st=(c.status||'').toLowerCase(),conc=/solucionado|conclu|fechado/.test(st);
+if(f==='aguardando'&&(c.tecnico||conc))return false;if(f==='atendimento'&&(!c.tecnico||conc))return false;if(f==='concluido'&&!conc)return false;if(f==='parado'&&!c.parado)return false;if(f==='sla'&&!(slaRestante(c)<0))return false;
+return (c.numero+' '+c.titulo+' '+(c.tecnico||'')).toLowerCase().includes(q);});
+chamados.innerHTML=lista.map(function(c){var st=(c.status||'').toLowerCase(),cls=/solucionado|conclu|fechado/.test(st)?'ok':(c.tecnico?'atend':'novo');
+var rest=slaRestante(c),slaTxt=rest===null?'—':(rest<0?'vencido há '+Math.abs(Math.round(rest))+'min':'restam '+Math.round(rest)+'min');
+return '<tr><td>#'+esc(c.numero)+'</td><td>'+esc(c.titulo||'-')+'</td><td><span class="badge '+cls+'">'+esc(c.status||'-')+'</span></td><td>'+esc(c.tecnico||'Sem técnico')+'</td><td>'+esc(c.prioridade||'-')+'</td><td class="'+(rest!==null&&rest<0?'parado':'')+'">'+slaTxt+'</td><td class="'+(c.parado?'parado':'')+'">'+c.horasEspera+'h</td></tr>';}).join('')||'<tr><td colspan="7" class="muted">Nenhum chamado encontrado.</td></tr>';}
+function exportar(){if(!ESTADO)return;var linhas=[['numero','titulo','status','tecnico','espera_horas']].concat(ESTADO.chamados.map(function(c){return[c.numero,c.titulo,c.status,c.tecnico||'',c.horasEspera];}));
+var csv=linhas.map(function(l){return l.map(function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';}).join(';');}).join('\n');
+var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='fila-chamados.csv';a.click();}
+function slaRestante(c){var p=(c.prioridade||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');var limite=p.includes('alta')?30:p.includes('media')?240:null;if(limite===null||/solucionado|conclu|fechado/.test((c.status||'').toLowerCase()))return null;return limite-c.horasEspera*60;}
+function relatorio(dias){google.script.run.withSuccessHandler(function(r){
+document.getElementById('relatorio').innerHTML='<p>Total: <b>'+r.total+'</b> · Concluídos: <b>'+r.concluidos+'</b> · SLA cumprido: <b>'+r.slaOk+'</b> · SLA vencido: <b>'+r.slaVencido+'</b></p><table><thead><tr><th>Técnico</th><th>Total</th><th>Concluídos</th><th>SLA vencido</th></tr></thead><tbody>'+
+r.porTecnico.map(function(t){return '<tr><td>'+esc(t.tecnico)+'</td><td>'+t.total+'</td><td>'+t.concluidos+'</td><td>'+t.slaVencido+'</td></tr>';}).join('')+'</tbody></table><p>Tempo médio até concluir: <b>'+r.tempoMedioMinutos+' min</b></p><p>Categorias: '+Object.keys(r.porCategoria||{}).map(function(k){return esc(k)+' ('+r.porCategoria[k]+')';}).join(' · ')+'</p><p>Horário de pico: '+Object.keys(r.porHora||{}).sort(function(a,b){return r.porHora[b]-r.porHora[a];}).slice(0,3).map(function(h){return h+'h ('+r.porHora[h]+')';}).join(' · ')+'</p><p>Chamados por dia:</p>'+Object.keys(r.porDia||{}).sort().map(function(d){var v=r.porDia[d];return '<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><span style="width:90px">'+d.slice(8)+'/'+d.slice(5,7)+'</span><span style="display:inline-block;height:16px;background:#38bdf8;border-radius:4px;width:'+Math.min(400,v*8)+'px"></span><b>'+v+'</b></div>';}).join('');}).withFailureHandler(erro).obterRelatorio(dias);}
+window.relatorio=relatorio;
+function modoTv(){if(!ESTADO)return;tvAguardando.textContent=ESTADO.resumo.aguardando;tvAtendimento.textContent=ESTADO.resumo.emAtendimento;tvConcluidos.textContent=ESTADO.resumo.concluidosHoje;tvSla.textContent=ESTADO.chamados.filter(function(c){return slaRestante(c)<0;}).length;document.getElementById('tvTecnicos').innerHTML='<h2 style="font-size:30px">Chamados por técnico</h2>'+ESTADO.porTecnico.map(function(t){return '<div style="display:flex;justify-content:space-between;font-size:26px;padding:10px 0;border-bottom:1px solid #24314f"><span>'+esc(t.tecnico)+'</span><span>em atendimento <b>'+t.emAtendimento+'</b> · concluídos <b>'+t.concluidosHoje+'</b></span></div>';}).join('');var a=ESTADO.resumo.aguardando,b=ESTADO.resumo.emAtendimento,c2=ESTADO.resumo.concluidosHoje,d=ESTADO.chamados.filter(function(x){return slaRestante(x)<0;}).length,total=a+b+c2+d,p1=a/total*360,p2=p1+b/total*360,p3=p2+c2/total*360;document.getElementById('tvPizza').style.background=total===0?'#24314f':'conic-gradient(#f59e0b 0 '+p1+'deg,#38bdf8 '+p1+'deg '+p2+'deg,#22c55e '+p2+'deg '+p3+'deg,#ef4444 '+p3+'deg 360deg)';document.getElementById('tvLegenda').innerHTML='<span style="color:#f59e0b">● Aguardando '+a+'</span> · <span style="color:#38bdf8">● Em atendimento '+b+'</span> · <span style="color:#22c55e">● Concluídos hoje '+c2+'</span> · <span style="color:#ef4444">● SLA vencido '+d+'</span>';document.getElementById('tv').style.display='block';if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen();}
+function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function erro(e){alert(e.message||e);}
+carregar();setInterval(carregar,15000);
+</script>
+</body>
+</html>
