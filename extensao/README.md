@@ -17,7 +17,7 @@ Lê a tabela de chamados da tela do GLPI e envia para o painel no Google Apps Sc
 
 - A extensão procura uma tabela com coluna de número/ID do chamado.
 - Lê título, categoria, prioridade, status, técnico, abertura e atualização quando essas colunas aparecem.
-- Lê a fila a cada 15 segundos, recarrega a página a cada 1 minuto e lê todas as páginas da fila.
+- Lê a fila a cada 5 segundos, recarrega a página a cada 1 minuto e lê todas as páginas da fila.
 - Só envia de novo quando a tabela muda.
 - Chamados sem técnico continuam aparecendo na fila aguardando.
 

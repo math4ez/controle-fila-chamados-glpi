@@ -74,7 +74,7 @@
       endpoint: DEFAULT_ENDPOINT,
       tecnicos: `Técnico 1\nTécnico 2\nTécnico 3`,
       ativo: true,
-      intervaloSegundos: 15
+      intervaloSegundos: 5
     });
     if (!config.ativo) return;
     if (!String(config.endpoint).includes('chave=')) config.endpoint = DEFAULT_ENDPOINT;
@@ -125,9 +125,9 @@
   }
 
   async function agendar() {
-    const config = await chrome.storage.sync.get({ intervaloSegundos: 15 });
+    const config = await chrome.storage.sync.get({ intervaloSegundos: 5 });
     clearInterval(timer);
-    timer = setInterval(() => enviar().catch(() => {}), 15 * 1000);
+    timer = setInterval(() => enviar().catch(() => {}), 5 * 1000);
     enviar().catch(() => {});
   }
 
