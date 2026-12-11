@@ -9,7 +9,7 @@ Uma extensão de navegador lê a tela da fila do GLPI e envia os chamados para u
 ## Como funciona
 
 1. A página da fila do GLPI fica aberta e logada (pode ser em outra guia).
-2. A extensão lê a tabela a cada **5 segundos**, recarrega a página a cada **1 minuto** e lê **todas as páginas** da fila.
+2. A extensão lê a tabela a cada **15 segundos**, recarrega a página a cada **5 minutos** e lê **todas as páginas** da fila (páginas extras só são buscadas de novo quando o total da fila mudar ou após 60s).
 3. Os chamados são enviados ao Apps Script, gravados numa planilha do Google sem duplicar (chave: número do chamado) e exibidos no painel, que se atualiza a cada 10 segundos.
 4. Todo dia às **0h05**, os chamados são arquivados na aba HistoricoDiario e o painel começa zerado.
 
@@ -63,7 +63,7 @@ Uma extensão de navegador lê a tela da fila do GLPI e envia os chamados para u
 
 ## Limitações conhecidas
 
-- Depende da tela do GLPI aberta e logada; mitigado com recarregamento a cada 1 minuto e alerta de tela congelada.
+- Depende da tela do GLPI aberta e logada; mitigado com recarregamento a cada 5 minutos e alerta de tela congelada.
 - Chamado que some da tela conta como concluído, mesmo se foi transferido de grupo ou excluído.
 - Dados numa conta pessoal do Google; backup diário da planilha na pasta Backups do Drive, mantendo as últimas 30 cópias. Para virar ferramenta oficial, precisaria de API do GLPI e hospedagem própria.
 

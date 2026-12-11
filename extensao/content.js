@@ -1,7 +1,17 @@
 (() => {
   const DEFAULT_ENDPOINT = 'URL_DO_SEU_APPS_SCRIPT?chave=SUA_CHAVE_AQUI';
+  // Versão leve (1.3.0): leitura a cada 15s, recarga da página a cada
+  // 5 min, heartbeat no máximo a cada 30s e páginas extras da paginação
+  // só buscadas de novo quando o total da fila mudar (ou após 60s).
+  const INTERVALO_LEVE_SEGUNDOS = 15;
+  const RECARGA_MINUTOS = 5;
+  const HEARTBEAT_MINIMO_MS = 30 * 1000;
+  const PAGINACAO_CACHE_MS = 60 * 1000;
   let timer = null;
   let lastHash = '';
+  let ultimoHeartbeat = 0;
+  let cachePaginas = { total: null, quando: 0, chamados: [] };
+  let configCache = null;
 
   function normalizar(texto) {
     return String(texto || '')
@@ -23,6 +33,10 @@
   function limparTextoCelula(celula) {
     if (celula == null) return '';
     if (typeof celula === 'string') return limparTextoBruto_(celula);
+    // Caminho rápido: sem script/link "i", não precisa clonar a célula.
+    if (!celula.querySelector('script, style, noscript, template, a')) {
+      return limparTextoBruto_(celula.textContent);
+    }
     const clone = celula.cloneNode(true);
     clone.querySelectorAll('script, style, noscript, template').forEach((e) => e.remove());
     // Links que são só o "i" de informação: removem-se, o texto do nome fica.
@@ -163,13 +177,19 @@
     try { console.log('[FilaGLPI] debug', debug); } catch (e) { /* ignora */ }
   }
 
-  async function enviar() {
-    const config = await chrome.storage.sync.get({
+  async function carregarConfig() {
+    if (configCache) return configCache;
+    configCache = await chrome.storage.sync.get({
       endpoint: DEFAULT_ENDPOINT,
       tecnicos: `Leandro Soares de Almeida Ferreira\nMatheus Lavra Brasil\nFábio de Araujo Luna\nRenato da Silva Pereira\nMarcus Vinicius Souza Santos\nGuilherme de Oliveira Nunes\nVictor Hugo de Carvalho Pereira\nJeane do Nascimento Baldez\nLeandro Mario dos Santos Rodrigues`,
       ativo: true,
-      intervaloSegundos: 5
+      intervaloSegundos: INTERVALO_LEVE_SEGUNDOS
     });
+    return configCache;
+  }
+
+  async function enviar() {
+    const config = await carregarConfig();
     if (!config.ativo) {
       await salvarDebug({ quando: new Date().toISOString(), motivo: 'extensao desativada no popup (ativo=false)' });
       return;
@@ -209,21 +229,31 @@
     let completo = true;
     let urls = [];
     if (totalNaFila === null || totalNaFila > todos.length) {
-      urls = [...new Set([...document.querySelectorAll('a[href*="start="]')]
-        .filter((a) => /ticket\.php\?[^"]*start=\d+/.test(a.href) && /^(\d+|proxim[oa]|anterior|>>|<<)$/i.test((a.textContent || '').trim()))
-        .map((a) => a.href)
-        .filter((u) => u !== location.href))];
-      for (const url of urls.slice(0, 20)) {
-        try {
-          const resposta = await fetch(url, { credentials: 'include' });
-          if (!resposta.ok) throw new Error('pagina');
-          const doc = new DOMParser().parseFromString(await resposta.text(), 'text/html');
-          const daPagina = lerTabela(doc);
-          if (!daPagina.chamados.length) throw new Error('vazia');
-          todos = todos.concat(daPagina.chamados);
-        } catch (e) { completo = false; }
+      // Páginas extras só são buscadas de novo quando o total mudou
+      // ou o cache venceu (60s); senão, reutiliza os chamados em cache.
+      const agora = Date.now();
+      if (cachePaginas.total === totalNaFila && agora - cachePaginas.quando < PAGINACAO_CACHE_MS) {
+        todos = todos.concat(cachePaginas.chamados);
+      } else {
+        urls = [...new Set([...document.querySelectorAll('a[href*="start="]')]
+          .filter((a) => /ticket\.php\?[^"]*start=\d+/.test(a.href) && /^(\d+|proxim[oa]|anterior|>>|<<)$/i.test((a.textContent || '').trim()))
+          .map((a) => a.href)
+          .filter((u) => u !== location.href))];
+        const extras = [];
+        for (const url of urls.slice(0, 20)) {
+          try {
+            const resposta = await fetch(url, { credentials: 'include' });
+            if (!resposta.ok) throw new Error('pagina');
+            const doc = new DOMParser().parseFromString(await resposta.text(), 'text/html');
+            const daPagina = lerTabela(doc);
+            if (!daPagina.chamados.length) throw new Error('vazia');
+            extras.push(...daPagina.chamados);
+          } catch (e) { completo = false; }
+        }
+        if (urls.length > 20) completo = false;
+        cachePaginas = { total: totalNaFila, quando: agora, chamados: extras };
+        todos = todos.concat(extras);
       }
-      if (urls.length > 20) completo = false;
     }
     // Canonicaliza o técnico de TODAS as páginas lidas.
     todos = todos.map((c) => ({ ...c, tecnico: canonicalizarTecnico(c.tecnico, tecnicosCanonicos) }));
@@ -257,6 +287,9 @@
 
     const hash = JSON.stringify(chamados);
     if (hash === lastHash) {
+      // Sem mudança na fila: heartbeat no máximo a cada 30s.
+      if (Date.now() - ultimoHeartbeat < HEARTBEAT_MINIMO_MS) return;
+      ultimoHeartbeat = Date.now();
       await fetch(config.endpoint, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ origem: 'extensao-glpi', heartbeat: true }) });
       return;
     }
@@ -271,16 +304,22 @@
   }
 
   async function agendar() {
-    const config = await chrome.storage.sync.get({ intervaloSegundos: 5 });
+    const config = await carregarConfig();
+    const intervalo = Math.max(10, Number(config.intervaloSegundos) || INTERVALO_LEVE_SEGUNDOS) * 1000;
     clearInterval(timer);
-    timer = setInterval(() => enviar().catch(() => {}), 5 * 1000);
+    timer = setInterval(() => enviar().catch(() => {}), intervalo);
     enviar().catch(() => {});
   }
 
-  setInterval(() => {
-    const texto = normalizar(document.body.innerText);
-    if (texto.includes('presencial antonio carlos') && texto.includes('nao solucionado')) location.reload();
-  }, 60 * 1000);
-  chrome.storage.onChanged.addListener(agendar);
-  agendar();
+  // Não iniciar os timers fora de uma página do GLPI: o content script
+  // é carregado em todas as abas, mas só a fila precisa da leitura
+  // (antes, até o timer de recarga rodava em qualquer site).
+  if (/ticket\.php|front\/|glpi/i.test(location.href) || /glpi/i.test(document.title)) {
+    setInterval(() => {
+      const texto = normalizar(document.body.innerText);
+      if (texto.includes('presencial antonio carlos') && texto.includes('nao solucionado')) location.reload();
+    }, RECARGA_MINUTOS * 60 * 1000);
+    chrome.storage.onChanged.addListener(() => { configCache = null; agendar(); });
+    agendar();
+  }
 })();

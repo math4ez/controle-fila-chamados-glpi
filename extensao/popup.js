@@ -4,7 +4,7 @@ chrome.storage.sync.get({
   endpoint: DEFAULT_ENDPOINT,
   tecnicos: `Leandro Soares de Almeida Ferreira\nMatheus Lavra Brasil\nFábio de Araujo Luna\nRenato da Silva Pereira\nMarcus Vinicius Souza Santos\nGuilherme de Oliveira Nunes\nVictor Hugo de Carvalho Pereira\nJeane do Nascimento Baldez\nLeandro Mario dos Santos Rodrigues`,
   ativo: true,
-  intervaloSegundos: 5
+  intervaloSegundos: 15
 }, (config) => {
   document.getElementById('ativo').checked = config.ativo;
   document.getElementById('endpoint').value = config.endpoint;
@@ -36,7 +36,7 @@ document.getElementById('salvar').addEventListener('click', () => {
   chrome.storage.sync.set({
     ativo: document.getElementById('ativo').checked,
     endpoint: document.getElementById('endpoint').value.trim() || DEFAULT_ENDPOINT,
-    intervaloSegundos: Math.max(5, Number(document.getElementById('intervalo').value) || 60),
+    intervaloSegundos: Math.max(10, Number(document.getElementById('intervalo').value) || 15),
     tecnicos: document.getElementById('tecnicos').value
   }, () => {
     document.getElementById('msg').textContent = 'Salvo. Recarregue a página do GLPI.';
