@@ -34,7 +34,7 @@ Uma extensão de navegador lê a tela da fila do GLPI e envia os chamados para u
 - Assumidos hoje usa a data da primeira entrada do chamado, que não é sobrescrita nas atualizações.
 
 ### SLA
-- SLA copiado do GLPI: a extensão lê o prazo e o % da coluna “Tempo interno para solução + Progresso” (ex.: prazo 14-12-2026 11:02, 49%). O painel mostra o tempo restante até esse prazo e marca vencido depois dele. Sem prazo no GLPI, o painel usa a estimativa antiga: alta 30 min, média 240 min, seg–sex 7h–18h. Não há chamados de prioridade baixa nesta operação.
+- SLA copiado do GLPI: a extensão lê o prazo e o % da coluna “Tempo interno para solução + Progresso” (ex.: prazo 14-12-2026 11:02, 49%). O painel mostra só o % do GLPI, igual ao GLPI, e marca vencido depois do prazo. Sem % do GLPI, mostra o tempo restante; sem prazo no GLPI, usa a estimativa antiga: alta 30 min, média 240 min, seg–sex 7h–18h. Não há chamados de prioridade baixa nesta operação.
 
 ### Alertas de alta prioridade
 - Chamado de **alta prioridade com SLA a partir de 80%** (ou vencido) sobe para o topo da lista, pisca em vermelho e ganha selo **URGENTE**.
