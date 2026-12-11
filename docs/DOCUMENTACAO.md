@@ -18,7 +18,7 @@ Uma extensão de navegador lê a tela da fila do GLPI e envia os chamados para u
 ### Leitura
 - Só lê a fila **Não solucionado** do grupo **SEU GRUPO TÉCNICO**. Outro grupo ou a fila dos solucionados: a tela é ignorada.
 - Só aceita status **Novo** ou **Em atendimento (atribuído)**.
-- Lê número, título, categoria, prioridade, status, técnico atribuído, abertura, última atualização e o SLA da coluna “Tempo interno para solução + progresso”.
+- Lê número, título, categoria, prioridade, status, técnico atribuído, abertura e última atualização.
 - Se alguma página da fila falhar na leitura, atualiza o que viu, mas **não marca nada como concluído** naquela leitura.
 - A extensão avisa o painel a cada leitura; se passar de **2 minutos** sem leitura, o painel mostra alerta vermelho de tela sem atualizar.
 
@@ -31,8 +31,7 @@ Uma extensão de navegador lê a tela da fila do GLPI e envia os chamados para u
 - Assumidos hoje usa a data da primeira entrada do chamado, que não é sobrescrita nas atualizações.
 
 ### SLA
-- O SLA é **copiado do GLPI**, da coluna “Tempo interno para solução + progresso”: a extensão lê o texto como aparece no GLPI (ex.: data/hora limite) e o painel mostra esse texto como está, sincronizado com o GLPI. O card de SLA vencido e o filtro só de vencidos usam essa informação do GLPI (data limite passada ou texto “vencido”).
-- Se o GLPI não informar o SLA de um chamado, o painel mostra um cálculo **estimado** — prioridade alta 30 minutos, média 240 minutos, contando só segunda a sexta, das 7h às 18h — marcado com “(estimado)”. Não há chamados de prioridade baixa nesta operação. O relatório usa o SLA do GLPI quando existe e o estimado como fallback.
+- SLA calculado pelo painel: prioridade alta 30 minutos, média 240 minutos, contando só segunda a sexta, das 7h às 18h. Não há chamados de prioridade baixa nesta operação.
 
 ### Painel
 - Cards: Aguardando, Em atendimento, Concluídos hoje, Parados sem técnico, SLA vencido e Técnicos ativos.

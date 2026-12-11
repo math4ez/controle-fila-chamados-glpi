@@ -28,8 +28,7 @@ Uma extensão de navegador lê a tela da fila do GLPI e envia os chamados para u
 
 ### SLA
 
-- O SLA é **copiado do GLPI**, da coluna “Tempo interno para solução + progresso”, e mostrado como aparece lá. O card de SLA vencido e o filtro só de vencidos usam essa informação do GLPI.
-- Sem dado do GLPI, o painel mostra um cálculo **estimado** — prioridade alta 30 minutos, média 240 minutos, contando só segunda a sexta, das 7h às 18h — marcado com “(estimado)”. Não há chamados de prioridade baixa nesta operação.
+- SLA calculado pelo painel: prioridade alta 30 minutos, média 240 minutos, contando só segunda a sexta, das 7h às 18h. Não há chamados de prioridade baixa nesta operação.
 
 ### Painel
 
