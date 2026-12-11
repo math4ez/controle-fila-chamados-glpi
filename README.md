@@ -29,7 +29,7 @@ Uma extensão de navegador lê a tela da fila do GLPI e envia os chamados para u
 ### SLA
 
 - Prioridade **alta: 30 minutos**. Prioridade **média: 240 minutos**. Não há chamados de prioridade baixa nesta operação.
-- O painel mostra tempo restante, card de SLA vencido e filtro só de vencidos.
+- O SLA conta só segunda a sexta, das 7h às 18h, pausando fora desse horário e no fim de semana. O painel mostra tempo restante, card de SLA vencido e filtro só de vencidos.
 
 ### Painel
 
@@ -76,6 +76,5 @@ Não há IA no software: é automação determinística e regra de negócio. A I
 ## Limitações conhecidas
 
 - Depende da tela do GLPI aberta e logada; mitigado com recarregamento a cada 1 minuto e alerta de tela congelada.
-- SLA em relógio corrido, sem pausar fora do expediente ou em fim de semana.
 - Chamado que some da tela conta como concluído, mesmo se foi transferido de grupo ou excluído.
 - Dados numa conta pessoal do Google, sem backup automático. Para virar ferramenta oficial, precisaria de API do GLPI e hospedagem própria.
