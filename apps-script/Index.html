@@ -114,10 +114,10 @@ if($('tv').classList.contains('aberta'))renderTv();
 }
 function renderizar(){if(!ESTADO)return;var q=$('busca').value.toLowerCase(),f=$('filtro').value;
 var lista=ESTADO.chamados.filter(function(c){var st=(c.status||'').toLowerCase(),conc=/solucionado|conclu|fechado/.test(st);
-if(f==='aguardando'&&(c.tecnico||conc))return false;if(f==='atendimento'&&(!c.tecnico||conc))return false;if(f==='concluido'&&!conc)return false;if(f==='sla'&&!slaVencido(c))return false;
+var emAt=/em atendimento/.test(st);if(f==='aguardando'&&(!/novo/.test(st)||conc))return false;if(f==='atendimento'&&(!emAt||conc))return false;if(f==='concluido'&&!conc)return false;if(f==='sla'&&!slaVencido(c))return false;
 return (c.numero+' '+c.titulo+' '+(c.tecnico||'')).toLowerCase().includes(q);});
 $('chamados').innerHTML=lista.map(function(c){var st=(c.status||'').toLowerCase(),conc=/solucionado|conclu|fechado/.test(st);
-var badge=conc?'<span class="badge ok">Solucionado</span>':(c.tecnico?'<span class="badge atend">Atendido</span>':'<span class="badge novo">Novo</span>');
+var badge=conc?'<span class="badge ok">Solucionado</span>':(/em atendimento/.test(st)?'<span class="badge atend">Atendido</span>':'<span class="badge novo">Novo</span>');
 var slaTxt=slaTexto(c);
 return '<tr><td>#'+esc(c.numero)+'</td><td>'+esc(c.titulo||'-')+'</td><td>'+badge+'</td><td class="'+(slaVencido(c)?'parado':'verde')+'">'+esc(slaTxt)+'</td></tr>';}).join('')||'<tr><td colspan="4" class="muted">Nenhum chamado encontrado.</td></tr>';}
 function exportar(){if(!ESTADO)return;var linhas=[['numero','titulo','status','tecnico','espera_horas']].concat(ESTADO.chamados.map(function(c){return[c.numero,c.titulo,c.status,c.tecnico||'',c.horasEspera];}));

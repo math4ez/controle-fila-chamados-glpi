@@ -77,3 +77,10 @@ Uma extensão de navegador lê a tela da fila do GLPI e envia os chamados para u
 
 - Painel: ver `link-do-painel.txt` nesta pasta (link com chave).
 - Editor do Google Apps Script: https://script.google.com/home/projects/1aOhcIu5IIDOu0rFSIlPYGFgCn7w5pcW4DZxuwHCbZUUS8DS0xkeugMeu/edit
+
+## Correção 11/12/2026 (extensão v1.2.0)
+
+- A célula do técnico no GLPI vem com o tooltip completo; a extensão agora procura o nome permitido dentro do texto e usa o nome canônico da lista. Sem ele, fica só o primeiro nome, sem iniciais, usuário, e-mail ou localização.
+- Título sem o "Carregando..." do tooltip.
+- Chamado "Em atendimento (atribuído)" sem técnico fica em atendimento, não em aguardando (aguardando só para status Novo). Painel e extensão atualizados para essa regra.
+- Paginação: os links "start=" da tela são de ordenação, não de paginação; a extensão só busca outras páginas quando o "Exibindo 1 a X de Y" indica que há mais chamados que os da página atual.

@@ -36,9 +36,44 @@
     return String(texto || '')
       .split(/\/\/\s*<!\[CDATA\[|<!\[CDATA\[|\bqTip\b|\$\(function|\/\*<!\[CDATA\*/i)[0]
       .replace(/\s+/g, ' ')
+      // Título ainda com "Carregando..." (tooltip do GLPI ainda carregando).
+      .replace(/\s*carregando\.{0,3}\s*$/i, '')
       // "i" solto no fim (ícone de informação que sobrou como texto).
       .replace(/\s+i$/i, '')
       .trim();
+  }
+
+
+  // A célula do técnico vem com o tooltip completo do GLPI, ex.:
+  // "Guilherme de Oliveira Nunes GD Guilherme de Oliveira Nunes
+  //  gnunes.stef ...@... Centro > Rio de Janeiro - ...".
+  // O nome permitido aparece dentro desse texto, mas o texto inteiro
+  // nunca é igual ao nome. Canonicaliza pelo nome permitido contido
+  // no texto; sem ele, fica só o primeiro nome, sem iniciais,
+  // usuário, e-mail ou localização.
+  function canonicalizarTecnico(texto, permitidos) {
+    const bruto = String(texto || '').trim();
+    if (!bruto) return '';
+    const norm = normalizar(bruto);
+    for (const p of permitidos) {
+      if (p.normalizado && norm.includes(p.normalizado)) return p.nome;
+    }
+    let t = bruto
+      .replace(/\S+@\S+/g, '')
+      .replace(/\b[a-z]+\.[a-z]+\b/gi, '')
+      .replace(/\s*>\s*.*/s, '')
+      .replace(/\s+(Centro|Av\.?|Avenida|Rua|Rodovia|Praca)\b.*/i, '')
+      .replace(/\b[A-Z]{2}\b/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    // Nome repetido ("Nome Nome"): fica só a primeira ocorrência.
+    const palavras = t.split(' ').filter(Boolean);
+    for (let n = Math.floor(palavras.length / 2); n >= 2; n--) {
+      const a = palavras.slice(0, n).join(' ');
+      const b = palavras.slice(n, 2 * n).join(' ');
+      if (normalizar(a) === normalizar(b)) { t = a; break; }
+    }
+    return t;
   }
 
   // Mapeia por frase mais longa contida no cabeçalho (com limite de palavra),
@@ -156,26 +191,48 @@
       .split(/\r?\n|,/)
       .map((nome) => normalizar(nome))
       .filter(Boolean);
+    const tecnicosCanonicos = config.tecnicos
+      .split(/\r?\n|,/)
+      .map((nome) => nome.trim())
+      .filter(Boolean)
+      .map((nome) => ({ nome, normalizado: normalizar(nome) }));
 
     const leitura = lerTabela(document);
     let todos = leitura.chamados;
+    // Paginação real: o GLPI mostra "Exibindo 1 a X de Y". Se o total
+    // já está na página atual, não há outras páginas — os links
+    // "start=" da tela são de ordenação/filtro, não de paginação
+    // (antes, 9 deles marcavam completo:false à toa).
+    let totalNaFila = null;
+    const mTotal = document.body.innerText.match(/Exibindo\s+1\s+a\s+\d+\s+de\s+(\d+)/i);
+    if (mTotal) totalNaFila = parseInt(mTotal[1], 10);
     let completo = true;
-    const urls = [...new Set([...document.querySelectorAll('a[href*="start="]')].map((a) => a.href).filter((u) => u !== location.href))];
-    for (const url of urls.slice(0, 20)) {
-      try {
-        const resposta = await fetch(url, { credentials: 'include' });
-        if (!resposta.ok) throw new Error('pagina');
-        const doc = new DOMParser().parseFromString(await resposta.text(), 'text/html');
-        const daPagina = lerTabela(doc);
-        if (!daPagina.chamados.length) throw new Error('vazia');
-        todos = todos.concat(daPagina.chamados);
-      } catch (e) { completo = false; }
+    let urls = [];
+    if (totalNaFila === null || totalNaFila > todos.length) {
+      urls = [...new Set([...document.querySelectorAll('a[href*="start="]')]
+        .filter((a) => /ticket\.php\?[^"]*start=\d+/.test(a.href) && /^(\d+|proxim[oa]|anterior|>>|<<)$/i.test((a.textContent || '').trim()))
+        .map((a) => a.href)
+        .filter((u) => u !== location.href))];
+      for (const url of urls.slice(0, 20)) {
+        try {
+          const resposta = await fetch(url, { credentials: 'include' });
+          if (!resposta.ok) throw new Error('pagina');
+          const doc = new DOMParser().parseFromString(await resposta.text(), 'text/html');
+          const daPagina = lerTabela(doc);
+          if (!daPagina.chamados.length) throw new Error('vazia');
+          todos = todos.concat(daPagina.chamados);
+        } catch (e) { completo = false; }
+      }
+      if (urls.length > 20) completo = false;
     }
-    if (urls.length > 20) completo = false;
+    // Canonicaliza o técnico de TODAS as páginas lidas.
+    todos = todos.map((c) => ({ ...c, tecnico: canonicalizarTecnico(c.tecnico, tecnicosCanonicos) }));
     const vistos = new Set();
     todos = todos.filter((c) => !vistos.has(c.numero) && vistos.add(c.numero));
     let chamados = todos.filter((c) => normalizar(c.grupo).includes('presencial antonio carlos') && ['novo', 'em atendimento atribuido'].includes(normalizar(c.status)));
     if (tecnicosPermitidos.length) {
+      // Técnico vazio com status "Em atendimento (atribuído)" fica como
+      // em atendimento sem técnico — não é descartado nem vira aguardando.
       chamados = chamados.filter((c) => !c.tecnico || tecnicosPermitidos.includes(normalizar(c.tecnico)));
     }
     const filaVazia = /nenhum item encontrado/i.test(document.body.innerText);
