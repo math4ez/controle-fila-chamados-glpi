@@ -13,6 +13,26 @@
       .trim();
   }
 
+
+  // O GLPI injeta na célula do título um <script> com qTip/CDATA. textContent
+  // puxa esse código junto; por isso usamos só o texto visível e cortamos
+  // qualquer resto de script a partir dos marcadores.
+  function limparTextoCelula(celula) {
+    if (celula == null) return '';
+    if (typeof celula === 'string') return limparTextoBruto_(celula);
+    const clone = celula.cloneNode(true);
+    clone.querySelectorAll('script, style, noscript, template').forEach((e) => e.remove());
+    // No título, o link é o texto visível; o script fica fora dele.
+    const link = clone.querySelector('a');
+    return limparTextoBruto_(link ? link.textContent : clone.textContent);
+  }
+  function limparTextoBruto_(texto) {
+    return String(texto || '')
+      .split(/\/\/\s*<!\[CDATA\[|<!\[CDATA\[|\bqTip\b|\$\(function|\/\*<!\[CDATA\*/i)[0]
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   function mapearColunas(cabecalhos) {
     const mapa = {};
     const regras = {
@@ -44,12 +64,12 @@
       const linhas = [...tabela.querySelectorAll('tr')];
       if (linhas.length < 2) continue;
 
-      const cabecalhos = [...linhas[0].querySelectorAll('th,td')].map((c) => c.textContent.trim());
+      const cabecalhos = [...linhas[0].querySelectorAll('th,td')].map((c) => limparTextoCelula(c));
       const mapa = mapearColunas(cabecalhos);
       if (mapa.numero === undefined) continue;
 
       const chamados = linhas.slice(1).map((linha) => {
-        const celulas = [...linha.querySelectorAll('td,th')].map((c) => c.textContent.trim());
+        const celulas = [...linha.querySelectorAll('td,th')].map((c) => limparTextoCelula(c));
         const valor = (campo) => mapa[campo] === undefined ? '' : (celulas[mapa[campo]] || '');
         return {
           numero: valor('numero').replace(/\D/g, ''),
