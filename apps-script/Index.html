@@ -124,7 +124,10 @@ function exportar(){if(!ESTADO)return;var linhas=[['numero','titulo','status','t
 var csv=linhas.map(function(l){return l.map(function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';}).join(';');}).join('\n');
 var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='fila-chamados.csv';a.click();}
 function slaVencido(c){return slaRestante(c)<0;}
-function slaTexto(c){var rest=slaRestante(c);if(rest===null)return '—';var prog=(c.sla_progresso!=null&&c.sla_progresso!=='')?' · '+c.sla_progresso+'%':'';if(rest<0)return 'vencido'+prog;rest=Math.round(rest);var txt=rest>=60?Math.floor(rest/60)+'h'+('0'+(rest%60)).slice(-2):rest+'min';return txt+prog;}
+function slaTexto(c){var rest=slaRestante(c);if(rest===null)return '—';
+// Igual ao GLPI: só o % decorrido. Sem % do GLPI, mostra o tempo restante.
+if(c.sla_progresso!=null&&c.sla_progresso!=='')return (rest<0?'vencido · ':'')+c.sla_progresso+'%';
+if(rest<0)return 'vencido';rest=Math.round(rest);if(rest>=60)return Math.floor(rest/60)+'h'+('0'+(rest%60)).slice(-2);return rest+'min';}
 function slaRestante(c){if(/solucionado|conclu|fechado/.test((c.status||'').toLowerCase()))return null;
 // Prazo copiado do GLPI tem prioridade; sem ele, estimativa antiga.
 if(c.sla_prazo){var d=new Date(c.sla_prazo);if(!isNaN(d.getTime()))return (d.getTime()-Date.now())/60000;}
