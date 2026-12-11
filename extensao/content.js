@@ -26,6 +26,13 @@
     const link = clone.querySelector('a');
     return limparTextoBruto_(link ? link.textContent : clone.textContent);
   }
+  function limparTextoCompleto_(celula) {
+    if (celula == null) return '';
+    if (typeof celula === 'string') return limparTextoBruto_(celula);
+    const clone = celula.cloneNode(true);
+    clone.querySelectorAll('script, style, noscript, template').forEach((e) => e.remove());
+    return limparTextoBruto_(clone.textContent);
+  }
   function limparTextoBruto_(texto) {
     return String(texto || '')
       .split(/\/\/\s*<!\[CDATA\[|<!\[CDATA\[|\bqTip\b|\$\(function|\/\*<!\[CDATA\*/i)[0]
@@ -53,6 +60,14 @@
         if (mapa[campo] === undefined && nomes.includes(nome)) mapa[campo] = indice;
       });
     });
+    // Coluna do GLPI: "Tempo interno para solução + progresso". O cabeçalho
+    // varia, então casa por trecho em vez de nome exato.
+    if (mapa.slaGlpi === undefined) {
+      cabecalhos.forEach((cabecalho, indice) => {
+        const nome = normalizar(cabecalho);
+        if (nome.includes('tempo interno') || nome.includes('sla') || (nome.includes('tempo') && nome.includes('solucao'))) mapa.slaGlpi = indice;
+      });
+    }
     return mapa;
   }
 
@@ -70,7 +85,9 @@
 
       const chamados = linhas.slice(1).map((linha) => {
         const celulas = [...linha.querySelectorAll('td,th')].map((c) => limparTextoCelula(c));
+        const celulasBrutas = [...linha.querySelectorAll('td,th')];
         const valor = (campo) => mapa[campo] === undefined ? '' : (celulas[mapa[campo]] || '');
+        const valorSla = () => mapa.slaGlpi === undefined ? '' : limparTextoCompleto_(celulasBrutas[mapa.slaGlpi]);
         return {
           numero: valor('numero').replace(/\D/g, ''),
           titulo: valor('titulo'),
@@ -80,7 +97,8 @@
           tecnico: valor('tecnico').replace(/\s+i\s*$/i, '').trim(),
           abertura: valor('abertura'),
           atualizacao: valor('atualizacao'),
-          grupo: valor('grupo')
+          grupo: valor('grupo'),
+          slaGlpi: valorSla()
         };
       }).filter((c) => c.numero);
 
@@ -92,7 +110,9 @@
   async function enviar() {
     const config = await chrome.storage.sync.get({
       endpoint: DEFAULT_ENDPOINT,
-      tecnicos: `Técnico 1\nTécnico 2\nTécnico 3`,
+      tecnicos: `Técnico 1
+Técnico 2
+Técnico 3`,
       ativo: true,
       intervaloSegundos: 5
     });
