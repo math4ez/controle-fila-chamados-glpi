@@ -23,8 +23,13 @@
     const clone = celula.cloneNode(true);
     clone.querySelectorAll('script, style, noscript, template').forEach((e) => e.remove());
     // No título, o link é o texto visível; o script fica fora dele.
+    // Mas na célula do técnico o nome é texto solto e só o "i" de
+    // informação é um link: usar o texto do link só quando for
+    // substancial, senão usar o texto completo da célula.
     const link = clone.querySelector('a');
-    return limparTextoBruto_(link ? link.textContent : clone.textContent);
+    const textoLink = link ? link.textContent.trim() : '';
+    const texto = textoLink.length >= 3 && !/^i$/i.test(textoLink) ? textoLink : clone.textContent;
+    return limparTextoBruto_(texto);
   }
   function limparTextoBruto_(texto) {
     return String(texto || '')

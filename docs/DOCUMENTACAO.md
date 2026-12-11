@@ -1,6 +1,6 @@
-# Controle de Fila de Chamados
+# Controle de Fila de Chamados — Antônio Carlos
 
-Painel de controle de fila de chamados de suporte N2, criado em 10/12/2026 para uma operação real de suporte N2 no TRT1-RJ, sem acesso à API do GLPI.
+Painel de controle de fila de chamados de suporte N2, criado em 10/12/2026 para a operação do TRT1-RJ (grupo CONTRATADA > PRESENCIAL ANTONIO CARLOS), sem acesso à API do GLPI.
 
 ## O que é
 
@@ -16,15 +16,16 @@ Uma extensão de navegador lê a tela da fila do GLPI e envia os chamados para u
 ## Regras
 
 ### Leitura
-- Só lê a fila **Não solucionado** do grupo **SEU GRUPO TÉCNICO**. Outro grupo ou a fila dos solucionados: a tela é ignorada.
+- Só lê a fila **Não solucionado** do grupo **CONTRATADA > PRESENCIAL ANTONIO CARLOS**. Outro grupo ou a fila dos solucionados: a tela é ignorada.
 - Só aceita status **Novo** ou **Em atendimento (atribuído)**.
 - Lê número, título, categoria, prioridade, status, técnico atribuído, abertura e última atualização.
+- Na célula do técnico, o nome é texto solto e só o “i” de informação é um link: a extensão usa o texto do link só quando ele é substancial (≥ 3 caracteres); senão, usa o texto completo da célula, para não ler “i” como técnico. O título continua lendo só o texto do link, sem o código qTip/CDATA do GLPI.
 - Se alguma página da fila falhar na leitura, atualiza o que viu, mas **não marca nada como concluído** naquela leitura.
 - A extensão avisa o painel a cada leitura; se passar de **2 minutos** sem leitura, o painel mostra alerta vermelho de tela sem atualizar.
 
 ### Contagem
 - Chamado sem técnico entra em **aguardando**.
-- Com técnico, só conta se o nome estiver na lista configurada na extensão (nesta versão pública: Técnico 1, Técnico 2 e Técnico 3 como exemplos).
+- Com técnico, só conta se for um dos 9 técnicos da Antônio Carlos: Leandro Soares de Almeida Ferreira, Matheus Lavra Brasil, Fábio de Araujo Luna, Renato da Silva Pereira, Marcus Vinicius Souza Santos, Guilherme de Oliveira Nunes, Victor Hugo de Carvalho Pereira, Jeane do Nascimento Baldez e Leandro Mario dos Santos Rodrigues.
 - Quando o chamado some da tela após solucionado, conta **1 concluído** para o técnico, e a hora em que sumiu é a hora da solução.
 - Chamado solucionado que volta para a fila aparece como **Reaberto**, fica no histórico e não duplica o concluído se sumir de novo.
 - Parado sem técnico: aguardando há **4h ou mais**.
@@ -34,13 +35,12 @@ Uma extensão de navegador lê a tela da fila do GLPI e envia os chamados para u
 - SLA calculado pelo painel: prioridade alta 30 minutos, média 240 minutos, contando só segunda a sexta, das 7h às 18h. Não há chamados de prioridade baixa nesta operação.
 
 ### Painel
-- Painel em tema escuro, com atualização automática a cada 15 segundos e indicador AO VIVO da última leitura da fila.
-- Cards: Aguardando, Em atendimento, Concluídos hoje e SLA vencido.
-- Carga por técnico com em atendimento e concluídos.
-- Lista de chamados com busca, filtro por status e rolagem própria.
-- Exportar CSV e botão **Novo dia (resetar)** para zerar manualmente.
-- **Modo TV**: tela cheia com gráfico de rosca (donut) dos chamados de hoje — aguardando, em atendimento, concluídos e SLA vencido — com o total no centro e legenda, e chamados por técnico ao lado, atualizando em tempo real.
-- **Relatório da operação** em tela própria, de 7 ou 30 dias: total no período, concluídos, SLA cumprido, tempo médio até concluir, gráfico de chamados por dia, concluídos por técnico, horário de pico e categorias.
+- Cards: Aguardando, Em atendimento, Concluídos hoje e SLA vencido (layout igual aos prints do portfólio).
+- Carga por técnico com em atendimento e concluídos, com barra de carga.
+- Lista de chamados com busca, filtro por status e rolagem própria; colunas Número, Título, Status e SLA (tempo restante no formato 1h42 / 12min, ou “vencido”).
+- Botões Atualizar, Modo TV, Exportar e Relatório; botão discreto **Novo dia (resetar)** no rodapé para zerar manualmente.
+- **Modo TV**: tela cheia com gráfico de rosca (donut) com o total no centro e legenda (aguardando, em atendimento, concluídos hoje e SLA vencido) à esquerda e chamados por técnico com barras à direita, atualizando em tempo real.
+- **Relatório da operação** em tela própria de 7 ou 30 dias: 4 cards (total no período, concluídos, SLA cumprido %, tempo médio), gráfico de chamados por dia, por técnico, horário de pico e categorias.
 
 ### Histórico
 - Arquivamento diário às 0h05 na aba **HistoricoDiario**, com trava e sem duplicar o mesmo chamado no mesmo dia.
@@ -67,6 +67,11 @@ Uma extensão de navegador lê a tela da fila do GLPI e envia os chamados para u
 
 ## Arquivos do projeto
 
-- Nesta versão pública, chave, URL do painel e nomes reais foram substituídos por placeholders.
-- Código do Apps Script: pasta `apps-script/` (`Code.gs` e `Index.html`).
-- Extensão: pasta `extensao/` (Chrome, Edge, Brave e Opera).
+- Link do painel e zip da extensão: pasta `projeto-fila-glpi` (atualizar os dois a cada mudança).
+- Código do Apps Script: `Code.gs` e `Index-html.txt` na mesma pasta.
+- Extensão: pasta `extensao-glpi-fila` (Chrome, Edge, Brave e Opera).
+
+## Links
+
+- Painel: ver `link-do-painel.txt` nesta pasta (link com chave).
+- Editor do Google Apps Script: https://script.google.com/home/projects/1aOhcIu5IIDOu0rFSIlPYGFgCn7w5pcW4DZxuwHCbZUUS8DS0xkeugMeu/edit
