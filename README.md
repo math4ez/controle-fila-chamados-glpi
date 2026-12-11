@@ -77,4 +77,4 @@ Não há IA no software: é automação determinística e regra de negócio. A I
 
 - Depende da tela do GLPI aberta e logada; mitigado com recarregamento a cada 1 minuto e alerta de tela congelada.
 - Chamado que some da tela conta como concluído, mesmo se foi transferido de grupo ou excluído.
-- Dados numa conta pessoal do Google, sem backup automático. Para virar ferramenta oficial, precisaria de API do GLPI e hospedagem própria.
+- Dados numa conta pessoal do Google; backup diário da planilha na pasta Backups do Drive, mantendo as últimas 30 cópias. Para virar ferramenta oficial, precisaria de API do GLPI e hospedagem própria.
