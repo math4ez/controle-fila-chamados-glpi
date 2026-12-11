@@ -19,7 +19,9 @@ Uma extensão de navegador lê a tela da fila do GLPI e envia os chamados para u
 - Só lê a fila **Não solucionado** do grupo **CONTRATADA > PRESENCIAL ANTONIO CARLOS**. Outro grupo ou a fila dos solucionados: a tela é ignorada.
 - Só aceita status **Novo** ou **Em atendimento (atribuído)**.
 - Lê número, título, categoria, prioridade, status, técnico atribuído, abertura e última atualização.
-- Na célula do técnico, o nome é texto solto e só o “i” de informação é um link: a extensão usa o texto do link só quando ele é substancial (≥ 3 caracteres); senão, usa o texto completo da célula, para não ler “i” como técnico. O título continua lendo só o texto do link, sem o código qTip/CDATA do GLPI.
+- Na célula do técnico, o nome é texto solto e só o “i” de informação é um link: a extensão remove os links que são só o “i” e usa o texto completo da célula (nunca só o primeiro link), para não ler “i” como técnico e não perder o status quando a célula tem um link vazio/ícone. O título continua sem o código qTip/CDATA do GLPI (scripts removidos antes da leitura).
+- O mapeamento de colunas casa pela frase mais longa contida no cabeçalho (ex.: “Atribuído - Técnico”), e a linha de cabeçalho é procurada na tabela, não assumida como a primeira linha.
+- **Debug da leitura:** a cada envio, a extensão grava em `chrome.storage.local` (`debugFilaGlpi`) os cabeçalhos detectados, o mapa de colunas, os chamados lidos e os filtrados, e registra no console (`[FilaGLPI] debug`). O ícone da extensão mostra essa última leitura na seção “Última leitura (debug)”, com botão para copiar — use-a quando o painel não identificar um técnico: se o nome estiver vazio ali, o problema é a leitura da tela; se estiver ali mas não no painel, é o envio/planilha.
 - Se alguma página da fila falhar na leitura, atualiza o que viu, mas **não marca nada como concluído** naquela leitura.
 - A extensão avisa o painel a cada leitura; se passar de **2 minutos** sem leitura, o painel mostra alerta vermelho de tela sem atualizar.
 

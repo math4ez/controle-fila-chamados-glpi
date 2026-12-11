@@ -18,11 +18,18 @@
   <input id="endpoint">
   <label for="intervalo">Intervalo em segundos</label>
   <input id="intervalo" type="number" min="5" step="5">
-  <label for="tecnicos">Técnicos da equipe</label>
+  <label for="tecnicos">Técnicos da Antônio Carlos</label>
   <textarea id="tecnicos" rows="6" placeholder="Um nome por linha, igual ao GLPI"></textarea>
   <small>Se deixar vazio, conta todos os técnicos. Chamados sem técnico continuam na fila.</small>
   <button id="salvar">Salvar</button>
   <p id="msg"></p>
+  <hr>
+  <h3>Última leitura (debug)</h3>
+  <small>Mostra o que a extensão leu na tela do GLPI: colunas detectadas, chamados lidos e filtrados. Se o técnico aparecer vazio aqui, o problema está na leitura da tela; se aparecer aqui mas não no painel, o problema está no envio/planilha.</small>
+  <pre id="debug" style="white-space:pre-wrap;word-break:break-word;background:#f1f5f9;padding:8px;max-height:260px;overflow:auto;font-size:11px;">Ainda sem leitura. Abra a fila do GLPI e aguarde alguns segundos.</pre>
+  <button id="atualizarDebug" style="background:#334155">Atualizar debug</button>
+  <button id="copiarDebug" style="background:#334155">Copiar debug</button>
+  <p id="msgDebug"></p>
   <script src="popup.js"></script>
 </body>
 </html>
