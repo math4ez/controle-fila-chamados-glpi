@@ -12,7 +12,7 @@ Uma extensão de navegador lê a tela da fila do GLPI e envia os chamados para u
 
 1. A página da fila do GLPI fica aberta e logada (pode ser em outra guia).
 2. A extensão lê a tabela a cada **5 segundos**, recarrega a página a cada **1 minuto** e lê **todas as páginas** da fila.
-3. Os chamados são enviados ao Apps Script, gravados numa planilha do Google sem duplicar (chave: número do chamado) e exibidos no painel, que se atualiza a cada 15 segundos.
+3. Os chamados são enviados ao Apps Script, gravados numa planilha do Google sem duplicar (chave: número do chamado) e exibidos no painel, que se atualiza a cada 10 segundos.
 4. Todo dia às **0h05**, os chamados são arquivados na aba `HistoricoDiario` e o painel começa zerado.
 
 ## Regras
@@ -32,12 +32,10 @@ Uma extensão de navegador lê a tela da fila do GLPI e envia os chamados para u
 
 ### Painel
 
-Painel em tema escuro, com atualização automática a cada 15 segundos e indicador AO VIVO da última leitura da fila.
-
-- Cards: Aguardando, Em atendimento, Concluídos hoje e SLA vencido.
-- Carga por técnico (em atendimento e concluídos), lista de chamados com busca, filtro por status e rolagem própria, exportação CSV e botão **Novo dia (resetar)**.
-- **Modo TV**: tela cheia com gráfico de rosca (donut) dos chamados de hoje — aguardando, em atendimento, concluídos e SLA vencido — com o total no centro e legenda, e chamados por técnico ao lado, atualizando em tempo real.
-- **Relatório da operação** em tela própria, de 7 ou 30 dias: total no período, concluídos, SLA cumprido, tempo médio até concluir, gráfico de chamados por dia, concluídos por técnico, horário de pico e categorias.
+- Cards: Aguardando, Em atendimento, Concluídos hoje e SLA vencido (layout igual aos prints do portfólio).
+- Carga por técnico com barras, lista de chamados com busca, filtro e rolagem própria (colunas Número, Título, Status e SLA), exportação CSV, botão Relatório e botão discreto **Novo dia (resetar)** no rodapé.
+- **Modo TV**: tela cheia com gráfico de rosca (donut) com o total no centro e legenda (aguardando, em atendimento, concluídos hoje e SLA vencido) à esquerda e chamados por técnico com barras à direita, atualizando em tempo real.
+- **Relatório da operação** em tela própria de 7 ou 30 dias: 4 cards (total no período, concluídos, SLA cumprido %, tempo médio), gráfico de chamados por dia, por técnico, horário de pico e categorias.
 
 ## Estrutura do repositório
 
@@ -57,27 +55,21 @@ Respeite as regras internas da sua organização sobre extensões de navegador e
 ## As seis perguntas
 
 ### 1) Como foi moldado o banco de dados?
-
 Planilha do Google com abas `Chamados`, `Historico`, `Importacoes` e `HistoricoDiario`. Cada chamado é uma linha, chave pelo número, sem duplicar. O histórico diário guarda um registro por chamado por dia, arquivado às 0h05 com trava e deduplicação.
 
 ### 2) Como foi resolvida a parte de autenticação?
-
-Sem login de usuário no painel: acesso por chave secreta no link, exigida tanto para abrir o painel quanto para enviar dados da extensão. A chave é validada no servidor (`Code.gs`); sem ela, o painel mostra “Acesso negado”. Quem publica o web app é o dono do projeto, e só quem tem o link com a chave abre o painel.
+Sem login de usuário no painel: acesso por chave secreta no link, exigida tanto para abrir o painel quanto para a extensão enviar dados. A sessão do GLPI é a do próprio técnico, na tela aberta. Nesta versão pública a chave é o placeholder `SUA_CHAVE_AQUI`.
 
 ### 3) Como foram integrados os serviços externos?
-
 Sem API do GLPI (sem acesso): a extensão lê a tela da fila no navegador, usando a sessão logada, e envia os dados ao Apps Script. Também aceita CSV exportado do GLPI salvo numa pasta do Drive, importado a cada 1 minuto.
 
 ### 4) Como foram tratados os erros?
-
 Leitura incompleta de páginas não marca concluídos; alerta de tela congelada após 2 minutos sem leitura; arquivamento com trava e deduplicação; reabertos marcados sem duplicar concluído; chave inválida recusa acesso e envios.
 
 ### 5) Como foi estruturado o projeto e por quê?
-
 Três peças simples e baratas: extensão Chromium (leitura), Apps Script (regras e painel) e planilha (dados). Sem servidor próprio, porque a operação não tinha acesso à API nem infraestrutura para hospedar. O painel é somente leitura para nunca divergir do GLPI.
 
 ### 6) Como foi utilizada a IA dentro desse software?
-
 Não há IA no software: é automação determinística e regra de negócio. A IA foi usada no desenvolvimento, não na operação.
 
 ## Limitações conhecidas
