@@ -107,9 +107,10 @@
       tecnico: ['tecnico', 'atribuido a', 'responsavel', 'assigned', 'tecnico responsavel', 'atribuido tecnico', 'atribuido'],
       abertura: ['data de abertura', 'abertura', 'data abertura', 'created', 'date'],
       atualizacao: ['ultima atualizacao', 'atualizacao', 'modificado', 'updated', 'data de modificacao'],
-      grupo: ['atribuido grupo tecnico', 'grupo tecnico']
+      grupo: ['atribuido grupo tecnico', 'grupo tecnico'],
+      sla: ['tempo interno para solucao', 'tempo interno', 'sla']
     };
-    const ordem = ['grupo', 'numero', 'titulo', 'categoria', 'prioridade', 'status', 'tecnico', 'abertura', 'atualizacao'];
+    const ordem = ['grupo', 'numero', 'titulo', 'categoria', 'prioridade', 'status', 'tecnico', 'abertura', 'atualizacao', 'sla'];
     cabecalhos.forEach((cabecalho, indice) => {
       const nome = normalizar(cabecalho);
       if (!nome) return;
@@ -126,6 +127,22 @@
       }
     });
     return mapa;
+  }
+
+  // SLA copiado do GLPI: a coluna "Tempo interno para solução +
+  // Progresso" traz o prazo (ex.: "14-12-2026 11:02") e o % já
+  // decorrido (ex.: "49%"). O painel usa o prazo do GLPI; sem ele,
+  // volta para a estimativa alta 30 / média 240 min.
+  function parseSlaGlpi(texto) {
+    const t = String(texto || '');
+    const m = t.match(/(\d{2})-(\d{2})-(\d{4})\s+(\d{2}):(\d{2})/);
+    const p = t.match(/(\d+)\s*%/);
+    if (!m && !p) return { prazo: '', progresso: null, texto: t.trim() };
+    return {
+      prazo: m ? new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]).toISOString() : '',
+      progresso: p ? Number(p[1]) : null,
+      texto: t.trim()
+    };
   }
 
   // A linha de cabeçalho nem sempre é a primeira <tr> da tabela (o GLPI
@@ -152,6 +169,7 @@
       const chamados = linhas.slice(idxCabecalho + 1).map((linha) => {
         const celulas = [...linha.querySelectorAll('td,th')].map((c) => limparTextoCelula(c));
         const valor = (campo) => mapa[campo] === undefined ? '' : (celulas[mapa[campo]] || '');
+        const sla = parseSlaGlpi(valor('sla'));
         return {
           numero: valor('numero').replace(/\D/g, ''),
           titulo: valor('titulo'),
@@ -161,7 +179,10 @@
           tecnico: valor('tecnico').replace(/\s+i\s*$/i, '').trim(),
           abertura: valor('abertura'),
           atualizacao: valor('atualizacao'),
-          grupo: valor('grupo')
+          grupo: valor('grupo'),
+          slaPrazo: sla.prazo,
+          slaProgresso: sla.progresso,
+          slaTexto: sla.texto
         };
       }).filter((c) => c.numero);
 

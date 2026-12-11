@@ -34,7 +34,7 @@ Uma extensão de navegador lê a tela da fila do GLPI e envia os chamados para u
 - Assumidos hoje usa a data da primeira entrada do chamado, que não é sobrescrita nas atualizações.
 
 ### SLA
-- SLA calculado pelo painel: prioridade alta 30 minutos, média 240 minutos, contando só segunda a sexta, das 7h às 18h. Não há chamados de prioridade baixa nesta operação.
+- SLA copiado do GLPI: a extensão lê o prazo e o % da coluna “Tempo interno para solução + Progresso” (ex.: prazo 14-12-2026 11:02, 49%). O painel mostra o tempo restante até esse prazo e marca vencido depois dele. Sem prazo no GLPI, o painel usa a estimativa antiga: alta 30 min, média 240 min, seg–sex 7h–18h. Não há chamados de prioridade baixa nesta operação.
 
 ### Painel
 - Cards: Aguardando, Em atendimento, Concluídos hoje e SLA vencido (layout igual aos prints do portfólio).
