@@ -34,12 +34,13 @@ Uma extensão de navegador lê a tela da fila do GLPI e envia os chamados para u
 - SLA calculado pelo painel: prioridade alta 30 minutos, média 240 minutos, contando só segunda a sexta, das 7h às 18h. Não há chamados de prioridade baixa nesta operação.
 
 ### Painel
-- Cards: Aguardando, Em atendimento, Concluídos hoje, Parados sem técnico, SLA vencido e Técnicos ativos.
-- Carga por técnico com em atendimento, assumidos e concluídos.
+- Painel em tema escuro, com atualização automática a cada 15 segundos e indicador AO VIVO da última leitura da fila.
+- Cards: Aguardando, Em atendimento, Concluídos hoje e SLA vencido.
+- Carga por técnico com em atendimento e concluídos.
 - Lista de chamados com busca, filtro por status e rolagem própria.
 - Exportar CSV e botão **Novo dia (resetar)** para zerar manualmente.
-- **Modo TV**: tela cheia com números grandes, gráfico de pizza colorido (aguardando, em atendimento, concluídos hoje e SLA vencido) à esquerda e chamados por técnico à direita, atualizando em tempo real.
-- **Relatório da operação** de 7 ou 30 dias: total, concluídos por técnico, SLA cumprido/vencido, tempo médio até concluir, categorias, horário de pico e gráfico de chamados por dia.
+- **Modo TV**: tela cheia com gráfico de rosca (donut) dos chamados de hoje — aguardando, em atendimento, concluídos e SLA vencido — com o total no centro e legenda, e chamados por técnico ao lado, atualizando em tempo real.
+- **Relatório da operação** em tela própria, de 7 ou 30 dias: total no período, concluídos, SLA cumprido, tempo médio até concluir, gráfico de chamados por dia, concluídos por técnico, horário de pico e categorias.
 
 ### Histórico
 - Arquivamento diário às 0h05 na aba **HistoricoDiario**, com trava e sem duplicar o mesmo chamado no mesmo dia.
@@ -69,4 +70,3 @@ Uma extensão de navegador lê a tela da fila do GLPI e envia os chamados para u
 - Nesta versão pública, chave, URL do painel e nomes reais foram substituídos por placeholders.
 - Código do Apps Script: pasta `apps-script/` (`Code.gs` e `Index.html`).
 - Extensão: pasta `extensao/` (Chrome, Edge, Brave e Opera).
-
