@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450" font-family="Inter,Segoe UI,Arial,sans-serif">
+<rect width="800" height="450" fill="#0b1220"/>
+<rect width="800" height="62" fill="#0d1628"/><line x1="0" y1="62" x2="800" y2="62" stroke="#24314f"/>
+<text x="24" y="30" fill="#e8eefc" font-size="19" font-weight="700">Relatório da operação</text>
+<text x="24" y="50" fill="#93a4c4" font-size="11">Histórico diário arquivado · dados fictícios</text>
+<g font-size="12"><rect x="576" y="18" width="92" height="28" rx="8" fill="#22c55e"/><text x="590" y="37" fill="#052e16" font-weight="700">Últimos 7 dias</text>
+<rect x="676" y="18" width="100" height="28" rx="8" fill="#1c2b4a" stroke="#24314f"/><text x="688" y="37" fill="#e8eefc">Últimos 30 dias</text></g>
+<g>
+<rect x="24" y="78" width="176" height="78" rx="14" fill="#111a2e" stroke="#24314f"/><text x="40" y="100" fill="#93a4c4" font-size="10">TOTAL NO PERÍODO</text><text x="40" y="136" fill="#e8eefc" font-size="32" font-weight="800">142</text>
+<rect x="212" y="78" width="176" height="78" rx="14" fill="#111a2e" stroke="#24314f"/><text x="228" y="100" fill="#93a4c4" font-size="10">CONCLUÍDOS</text><text x="228" y="136" fill="#22c55e" font-size="32" font-weight="800">128</text>
+<rect x="400" y="78" width="176" height="78" rx="14" fill="#111a2e" stroke="#24314f"/><text x="416" y="100" fill="#93a4c4" font-size="10">SLA CUMPRIDO</text><text x="416" y="136" fill="#e8eefc" font-size="32" font-weight="800">91%</text>
+<rect x="588" y="78" width="188" height="78" rx="14" fill="#111a2e" stroke="#24314f"/><text x="604" y="100" fill="#93a4c4" font-size="10">TEMPO MÉDIO</text><text x="604" y="136" fill="#e8eefc" font-size="32" font-weight="800">2h14</text></g>
+<rect x="24" y="170" width="452" height="256" rx="14" fill="#111a2e" stroke="#24314f"/>
+<text x="40" y="196" fill="#e8eefc" font-size="15" font-weight="700">Chamados por dia</text>
+<g fill="#38bdf8">
+<rect x="58" y="292" width="34" height="86" rx="5"/><rect x="112" y="262" width="34" height="116" rx="5"/><rect x="166" y="278" width="34" height="100" rx="5" fill="#22c55e"/><rect x="220" y="238" width="34" height="140" rx="5"/><rect x="274" y="254" width="34" height="124" rx="5"/><rect x="328" y="330" width="34" height="48" rx="5" fill="#93a4c4"/><rect x="382" y="346" width="34" height="32" rx="5" fill="#93a4c4"/></g>
+<g font-size="11" fill="#93a4c4" text-anchor="middle"><text x="75" y="400">seg</text><text x="129" y="400">ter</text><text x="183" y="400">qua</text><text x="237" y="400">qui</text><text x="291" y="400">sex</text><text x="345" y="400">sáb</text><text x="399" y="400">dom</text></g>
+<g font-size="12" fill="#e8eefc" text-anchor="middle"><text x="75" y="282">18</text><text x="129" y="252">24</text><text x="183" y="268">21</text><text x="237" y="228">29</text><text x="291" y="244">26</text><text x="345" y="320">10</text><text x="399" y="336">7</text></g>
+<rect x="490" y="170" width="286" height="256" rx="14" fill="#111a2e" stroke="#24314f"/>
+<text x="506" y="196" fill="#e8eefc" font-size="15" font-weight="700">Por técnico</text>
+<g font-size="13" fill="#e8eefc"><text x="506" y="230">Técnico A</text><text x="712" y="230">46 concl.</text>
+<text x="506" y="276">Técnico B</text><text x="712" y="276">43 concl.</text>
+<text x="506" y="322">Técnico C</text><text x="712" y="322">39 concl.</text></g>
+<g><rect x="506" y="240" width="254" height="7" rx="4" fill="#ffffff14"/><rect x="506" y="240" width="254" height="7" rx="4" fill="#22c55e"/>
+<rect x="506" y="286" width="254" height="7" rx="4" fill="#ffffff14"/><rect x="506" y="286" width="237" height="7" rx="4" fill="#38bdf8"/>
+<rect x="506" y="332" width="254" height="7" rx="4" fill="#ffffff14"/><rect x="506" y="332" width="215" height="7" rx="4" fill="#38bdf8"/></g>
+<text x="506" y="378" fill="#93a4c4" font-size="12">Horário de pico: 9h–10h</text>
+<text x="506" y="402" fill="#93a4c4" font-size="12">Categorias: equipamentos, acesso, rede</text>
+</svg>
