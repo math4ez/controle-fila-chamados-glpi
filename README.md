@@ -4,6 +4,17 @@ Painel de controle de fila de chamados de suporte N2, criado para uma operação
 
 > O painel real é privado (acesso por chave no link), por isso não há demo pública. O código aberto aqui é o mesmo desenho do sistema em uso, sem segredos nem dados da operação.
 
+## Prints (dados fictícios)
+
+### Painel principal
+![Painel principal de controle da fila GLPI](docs/prints/controle-fila-glpi.svg)
+
+### Modo TV
+![Modo TV em tempo real](docs/prints/controle-fila-glpi-tv.svg)
+
+### Relatório da operação
+![Relatório de 7 e 30 dias](docs/prints/controle-fila-glpi-relatorio.svg)
+
 ## O que faz
 
 Uma extensão de navegador lê a tela da fila do GLPI e envia os chamados para um painel em Google Apps Script, que mostra fila, carga por técnico, SLA, histórico diário e relatórios. O painel é somente leitura: o GLPI continua sendo a fonte da verdade.
@@ -47,6 +58,7 @@ Uma extensão de navegador lê a tela da fila do GLPI e envia os chamados para u
 - `apps-script/` — `Code.gs` (regras, planilha, histórico e relatórios) e `Index.html` (painel).
 - `extensao/` — extensão Chromium (Chrome, Edge, Brave e Opera) que lê a tela do GLPI.
 - `docs/DOCUMENTACAO.md` — documentação completa das regras.
+- `docs/prints/` — ilustrações fictícias das telas do painel, modo TV e relatório.
 
 ## Como adaptar para a sua operação
 
