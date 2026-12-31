@@ -2,34 +2,181 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>Fila GLPI</title>
+  <title>Fila GLPI — Extensão</title>
   <style>
-    body { font-family: Arial, sans-serif; width: 340px; padding: 14px; }
-    label { display: block; margin-top: 12px; font-weight: bold; }
-    input, textarea { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; }
-    button { margin-top: 14px; width: 100%; padding: 10px; background: #16a34a; color: white; border: 0; border-radius: 8px; }
-    small { color: #555; }
+    :root {
+      --bg: #0b1220;
+      --panel: #111a2e;
+      --surface: #0d1628;
+      --line: #24314f;
+      --text: #e8eefc;
+      --muted: #93a4c4;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --blue: #38bdf8;
+    }
+    * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 999px; }
+    body {
+      margin: 0;
+      width: 360px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, Segoe UI, Arial, sans-serif;
+      font-size: 13px;
+    }
+    header {
+      padding: 12px 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    header h2 { margin: 0; font-size: 15px; font-weight: 700; }
+    .sub { color: var(--muted); font-size: 11px; margin-top: 2px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #22c55e22;
+      color: #86efac;
+      white-space: nowrap;
+    }
+    .pill.aviso { background: #f59e0b22; color: #fbbf24; }
+    .pill.erro { background: #ef444422; color: #fca5a5; }
+    .corpo { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .toggle-linha {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .toggle-linha input { accent-color: var(--green); width: 16px; height: 16px; cursor: pointer; }
+    .campo { display: flex; flex-direction: column; gap: 4px; }
+    .campo label { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    input[type="text"], input[type="number"], input:not([type]), textarea {
+      width: 100%;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font: inherit;
+      font-size: 12.5px;
+    }
+    textarea { resize: vertical; line-height: 1.4; }
+    input:focus, textarea:focus { outline: 2px solid var(--green); outline-offset: 1px; border-color: transparent; }
+    .dica { color: var(--muted); font-size: 11px; line-height: 1.35; }
+    .acoes { display: flex; gap: 8px; }
+    button {
+      flex: 1;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 8px 10px;
+      background: #1c2b4a;
+      color: var(--text);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color .12s;
+    }
+    button:hover { border-color: var(--green); }
+    button.primary { background: var(--green); color: #052e16; border-color: transparent; }
+    .msg { min-height: 16px; font-size: 11.5px; color: #86efac; margin: 0; }
+    details summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 12px;
+      color: var(--muted);
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    details summary::-webkit-details-marker { display: none; }
+    pre {
+      margin: 8px 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px;
+      max-height: 200px;
+      overflow: auto;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 11px;
+      color: var(--text);
+    }
   </style>
 </head>
 <body>
-  <h2>Fila GLPI</h2>
-  <label><input type="checkbox" id="ativo" style="width:auto"> Ativar leitura automática</label>
-  <label for="endpoint">URL do Apps Script</label>
-  <input id="endpoint">
-  <label for="intervalo">Intervalo em segundos</label>
-  <input id="intervalo" type="number" min="10" step="5">
-  <label for="tecnicos">Técnicos da Antônio Carlos</label>
-  <textarea id="tecnicos" rows="6" placeholder="Um nome por linha, igual ao GLPI"></textarea>
-  <small>Se deixar vazio, conta todos os técnicos. Chamados sem técnico continuam na fila.</small>
-  <button id="salvar">Salvar</button>
-  <p id="msg"></p>
-  <hr>
-  <h3>Última leitura (debug)</h3>
-  <small>Mostra o que a extensão leu na tela do GLPI: colunas detectadas, chamados lidos e filtrados. Se o técnico aparecer vazio aqui, o problema está na leitura da tela; se aparecer aqui mas não no painel, o problema está no envio/planilha.</small>
-  <pre id="debug" style="white-space:pre-wrap;word-break:break-word;background:#f1f5f9;padding:8px;max-height:260px;overflow:auto;font-size:11px;">Ainda sem leitura. Abra a fila do GLPI e aguarde alguns segundos.</pre>
-  <button id="atualizarDebug" style="background:#334155">Atualizar debug</button>
-  <button id="copiarDebug" style="background:#334155">Copiar debug</button>
-  <p id="msgDebug"></p>
+  <header>
+    <div>
+      <h2>Fila GLPI · N2</h2>
+      <div class="sub">Extensão alimentadora · modo leve</div>
+    </div>
+    <span class="pill" id="statusPill">pronta</span>
+  </header>
+  <div class="corpo">
+    <div class="card">
+      <label class="toggle-linha">
+        <span>Ativar leitura automática</span>
+        <input type="checkbox" id="ativo">
+      </label>
+      <div class="campo">
+        <label for="endpoint">URL do Apps Script (com ?chave=...)</label>
+        <input id="endpoint" placeholder="https://script.google.com/macros/s/.../exec?chave=...">
+      </div>
+      <div class="campo">
+        <label for="intervalo">Intervalo (segundos, mín. 30)</label>
+        <input id="intervalo" type="number" min="30" step="5">
+      </div>
+      <div class="campo">
+        <label for="tecnicos">Técnicos da equipe</label>
+        <textarea id="tecnicos" rows="5" placeholder="Um nome por linha, igual ao GLPI"></textarea>
+        <span class="dica">Se vazio, conta todos. Chamados sem técnico entram como aguardando.</span>
+      </div>
+      <button id="salvar" class="primary">Salvar configurações</button>
+      <p id="msg" class="msg"></p>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>
+          <span>Diagnóstico da última leitura (debug)</span>
+          <span style="color:var(--green)">▾</span>
+        </summary>
+        <p class="dica" style="margin:6px 0 0">Mostra colunas detectadas, chamados lidos/filtrados e motivo do último ciclo.</p>
+        <pre id="debug">Ainda sem leitura. Abra a fila do GLPI e aguarde alguns segundos.</pre>
+        <div class="acoes">
+          <button id="atualizarDebug">Atualizar debug</button>
+          <button id="copiarDebug">Copiar debug</button>
+        </div>
+        <p id="msgDebug" class="msg"></p>
+      </details>
+    </div>
+  </div>
   <script src="popup.js"></script>
 </body>
 </html>

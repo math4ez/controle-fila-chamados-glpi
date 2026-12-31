@@ -1,17 +1,69 @@
 (() => {
   const DEFAULT_ENDPOINT = 'URL_DO_SEU_APPS_SCRIPT?chave=SUA_CHAVE_AQUI';
-  // Versão leve (1.3.0): leitura a cada 15s, recarga da página a cada
-  // 5 min, heartbeat no máximo a cada 30s e páginas extras da paginação
-  // só buscadas de novo quando o total da fila mudar (ou após 60s).
-  const INTERVALO_LEVE_SEGUNDOS = 15;
-  const RECARGA_MINUTOS = 5;
-  const HEARTBEAT_MINIMO_MS = 30 * 1000;
-  const PAGINACAO_CACHE_MS = 60 * 1000;
+  const VERSAO_EXTENSAO = '2.3.4';
+  const CONFIG_VERSAO = 2;
+  const TECNICOS_PADRAO = [
+    'Técnico 01', 'Técnico 02',
+    'Técnico 03', 'Técnico 04',
+    'Técnico 05', 'Técnico 06',
+    'Técnico 07', 'Técnico 08',
+    'Técnico 09', 'Técnico 10',
+    'Técnico 11'
+  ];
+  // Configure com o nome normalizado do seu grupo no GLPI (minúsculas, sem acentos).
+  const GRUPO_GLPI_NORMALIZADO = 'seu grupo tecnico';
+  // Modo leve (2.3.0): leitura a cada 30s, recarga da página a cada
+  // 2 min (só na aba líder), heartbeat a cada 60s, páginas extras da
+  // paginação buscadas no máximo a cada 3 min, debug gravado só em
+  // erro/mudança, freio automático após falhas e alimentador único:
+  // só uma aba/PC alimenta o painel; as outras ficam em espera sem
+  // paginar nem recarregar o GLPI.
+  const INTERVALO_LEVE_SEGUNDOS = 30;
+  const RECARGA_MINUTOS = 2;
+  const HEARTBEAT_MINIMO_MS = 60 * 1000;
+  const PAGINACAO_CACHE_MS = 3 * 60 * 1000;
+  const LIDERANCA_CACHE_MS = 15 * 1000;
+  const REENVIO_COMPLETO_MS = 60 * 1000;
+  const ID_ABA = (() => { try { let v = sessionStorage.getItem('filaGlpiAbaId'); if (!v) { v = Math.random().toString(36).slice(2, 10); sessionStorage.setItem('filaGlpiAbaId', v); } return v; } catch (e) { return Math.random().toString(36).slice(2, 10); } })(); // v2.3.2: estavel na recarga; antes cada reload era um alimentador novo e esperava o TTL de 120s do anterior (leitura envelhecendo 2min)
   let timer = null;
   let lastHash = '';
   let ultimoHeartbeat = 0;
+  let ultimoEnvioCompleto = 0;
   let cachePaginas = { total: null, quando: 0, chamados: [] };
   let configCache = null;
+
+  function configPadrao() {
+    return {
+      endpoint: DEFAULT_ENDPOINT,
+      tecnicos: TECNICOS_PADRAO.join('\n'),
+      ativo: true,
+      intervaloSegundos: INTERVALO_LEVE_SEGUNDOS,
+      configVersao: CONFIG_VERSAO
+    };
+  }
+  // v2.3.3: chrome.storage pode devolver null/undefined ou valores
+  // de tipo errado (contexto invalidado ao atualizar a extensao com
+  // a aba aberta). Nunca deixar config nula chegar aos usos:
+  // content.js:595 quebrava em config.intervaloSegundos e o timer
+  // nunca era criado.
+  function normalizarConfig(bruta) {
+    const base = configPadrao();
+    if (!bruta || typeof bruta !== 'object') return base;
+    return {
+      endpoint: typeof bruta.endpoint === 'string' && bruta.endpoint.includes('chave=') ? bruta.endpoint : base.endpoint,
+      tecnicos: typeof bruta.tecnicos === 'string' && bruta.tecnicos.trim() ? bruta.tecnicos : base.tecnicos,
+      ativo: bruta.ativo === undefined ? true : !!bruta.ativo,
+      intervaloSegundos: Math.max(INTERVALO_LEVE_SEGUNDOS, Number(bruta.intervaloSegundos) || INTERVALO_LEVE_SEGUNDOS),
+      configVersao: Number(bruta.configVersao) || 0
+    };
+  }
+  let alimentadorId = null;
+  let souLider = false;
+  let ultimaChecagemLideranca = 0;
+  let falhasSeguidas = 0;
+  let proximaTentativaEm = 0;
+  let emExecucao = false;
+  let assinaturaDebug = '';
 
   function normalizar(texto) {
     return String(texto || '')
@@ -21,6 +73,30 @@
       .replace(/[^a-z0-9 ]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
+  }
+
+  function textoPaginaCompleto() {
+    const partes = [document.body ? document.body.innerText : ''];
+    document.querySelectorAll('select').forEach((sel) => {
+      const opt = sel.options && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+      if (opt) partes.push(opt.text);
+    });
+    document.querySelectorAll('input, [title], .select2-selection__rendered, .select2-selection').forEach((el) => {
+      partes.push(el.value || '');
+      partes.push(el.getAttribute && el.getAttribute('title') || '');
+      partes.push(el.textContent || '');
+    });
+    return normalizar(partes.join(' '));
+  }
+
+  function ehFilaConfigurada() {
+    const texto = textoPaginaCompleto();
+    if (texto.includes(GRUPO_GLPI_NORMALIZADO) && texto.includes('nao solucionado')) return true;
+    // Ao navegar/recarregar, o nome do grupo pode ficar só no filtro
+    // desenhado pelo GLPI, fora do
+    // texto legível. Na página de chamados com status Não solucionado,
+    // é a fila de trabalho aberta pelo técnico.
+    return /ticket\.php/.test(location.href) && texto.includes('nao solucionado');
   }
 
   // O GLPI injeta na célula do título um <script> com qTip/CDATA e usa
@@ -59,8 +135,7 @@
 
 
   // A célula do técnico vem com o tooltip completo do GLPI, ex.:
-  // "Guilherme de Oliveira Nunes GD Guilherme de Oliveira Nunes
-  //  gnunes.stef ...@... Centro > Rio de Janeiro - ...".
+  // nome repetido com iniciais/e-mail/localização no tooltip.
   // O nome permitido aparece dentro desse texto, mas o texto inteiro
   // nunca é igual ao nome. Canonicaliza pelo nome permitido contido
   // no texto; sem ele, fica só o primeiro nome, sem iniciais,
@@ -191,42 +266,177 @@
     return melhor;
   }
 
+  // Debug só é gravado quando o conteúdo muda (erro novo, fila mudou,
+  // entrou/saiu da liderança). Antes gravava a cada leitura, escrevendo
+  // no disco do PC sem necessidade.
   async function salvarDebug(debug) {
+    debug = {
+      versaoExtensao: VERSAO_EXTENSAO,
+      alimentadorId: alimentadorId || ('aba:' + ID_ABA),
+      endpoint: (configCache && configCache.endpoint) || DEFAULT_ENDPOINT,
+      ...debug
+    };
+    const copia = { ...debug };
+    delete copia.quando;
+    const assinatura = JSON.stringify(copia);
+    if (assinatura === assinaturaDebug) return;
+    assinaturaDebug = assinatura;
     try {
       await chrome.storage.local.set({ debugFilaGlpi: debug });
     } catch (e) { /* sem storage: ignora */ }
     try { console.log('[FilaGLPI] debug', debug); } catch (e) { /* ignora */ }
   }
 
+  // Identidade desta aba como alimentadora: perfil do navegador + aba.
+  // Duas abas da fila no mesmo PC também disputam; só uma lidera.
+  async function obterAlimentadorId() {
+    if (alimentadorId) return alimentadorId;
+    let perfil = '';
+    try {
+      const guardado = await chrome.storage.local.get({ alimentadorPerfilId: '' });
+      perfil = guardado.alimentadorPerfilId;
+      if (!perfil) {
+        perfil = Math.random().toString(36).slice(2, 12);
+        await chrome.storage.local.set({ alimentadorPerfilId: perfil });
+      }
+    } catch (e) { perfil = 'sem-storage'; }
+    alimentadorId = perfil + ':' + ID_ABA;
+    return alimentadorId;
+  }
+
+  // Freio automático: após falha de rede/GLPI lento, espera cada vez
+  // mais (30s, 1, 2 até 4 min) em vez de insistir no mesmo ritmo.
+  // Só entra depois dos retries do envio (ver enviarAoPainel).
+  function registrarFalha() {
+    falhasSeguidas++;
+    const esperaMs = Math.min(4 * 60 * 1000, 30 * 1000 * Math.pow(2, falhasSeguidas - 1));
+    proximaTentativaEm = Date.now() + esperaMs;
+  }
+  function registrarSucesso() {
+    falhasSeguidas = 0;
+    proximaTentativaEm = 0;
+  }
+
+  async function buscarComTimeout(url, opcoes, timeoutMs) {
+    // Chamadas ao painel (Google) vão pelo service worker da extensão:
+    // fetch direto da página do GLPI é bloqueado por CORS. Chamadas ao
+    // próprio GLPI (paginação) continuam diretas, mesma origem.
+    if (/script\.google/.test(url)) {
+      const r = await Promise.race([
+        chrome.runtime.sendMessage({ tipo: 'fetchPainel', url, opcoes: opcoes || {} }),
+        new Promise((_, rejeitar) => setTimeout(() => rejeitar(new Error('timeout')), timeoutMs))
+      ]);
+      if (!r || r.erro) throw new Error(r && r.erro || 'sem resposta do service worker');
+      return {
+        ok: r.ok,
+        status: r.status,
+        text: async () => r.texto,
+        json: async () => JSON.parse(r.texto)
+      };
+    }
+    const controle = new AbortController();
+    const relogio = setTimeout(() => controle.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...(opcoes || {}), signal: controle.signal });
+    } finally {
+      clearTimeout(relogio);
+    }
+  }
+
+  // Alimentador único: pergunta ao painel (Google, não ao GLPI) se esta
+  // aba é a líder. Quem não é líder não pagina nem recarrega o GLPI;
+  // só reconsulta a liderança a cada minuto. Se a aba líder fechar, a
+  // trava expira no servidor em até 2 min e outra assume sozinha.
+  async function garantirLideranca(config) {
+    config = normalizarConfig(config);
+    const agora = Date.now();
+    if (agora - ultimaChecagemLideranca < LIDERANCA_CACHE_MS) return souLider;
+    const id = await obterAlimentadorId();
+    const separador = config.endpoint.includes('?') ? '&' : '?';
+    const url = config.endpoint + separador + 'acao=alimentador&id=' + encodeURIComponent(id);
+    try {
+      const resposta = await buscarComTimeout(url, { method: 'GET' }, 15000);
+      const dados = await resposta.json();
+      const eraLider = souLider;
+      souLider = !!(dados && dados.lider);
+      ultimaChecagemLideranca = agora;
+      registrarSucesso();
+      if (souLider !== eraLider) {
+        await salvarDebug({
+          quando: new Date().toISOString(),
+          motivo: souLider
+            ? 'esta aba assumiu como alimentadora única do painel'
+            : 'outro computador/aba já alimenta o painel; esta aba fica em espera (sem paginar nem recarregar o GLPI)'
+        });
+      }
+      return souLider;
+    } catch (e) {
+      // v2.3.2: sem freio aqui; freio na lideranca bloqueava o ciclo inteiro
+      await salvarDebug({
+        quando: new Date().toISOString(),
+        motivo: 'falha ao consultar lideranca no painel',
+        erro: String(e && e.message || e)
+      });
+      // Sem resposta do painel: quem já era líder continua (o servidor
+      // barra duplicado); quem não era, espera sem pesar no GLPI.
+      ultimaChecagemLideranca = agora;
+      return souLider;
+    }
+  }
+
   async function carregarConfig() {
     if (configCache) return configCache;
-    configCache = await chrome.storage.sync.get({
-      endpoint: DEFAULT_ENDPOINT,
-      tecnicos: `Leandro Soares de Almeida Ferreira\nMatheus Lavra Brasil\nFábio de Araujo Luna\nRenato da Silva Pereira\nMarcus Vinicius Souza Santos\nGuilherme de Oliveira Nunes\nVictor Hugo de Carvalho Pereira\nJeane do Nascimento Baldez\nLeandro Mario dos Santos Rodrigues`,
-      ativo: true,
-      intervaloSegundos: INTERVALO_LEVE_SEGUNDOS
-    });
+    let salvo = null;
+    try {
+      salvo = await chrome.storage.sync.get(configPadrao());
+    } catch (e) {
+      salvo = null; // contexto invalidado/storage indisponivel: defaults
+    }
+    let config = normalizarConfig(salvo);
+    if (config.configVersao < CONFIG_VERSAO) {
+      const atuais = String(config.tecnicos || '').split(/\r?\n|,/).map((n) => n.trim()).filter(Boolean);
+      const conhecidos = new Set(atuais.map(normalizar));
+      for (const nome of TECNICOS_PADRAO) {
+        if (!conhecidos.has(normalizar(nome))) atuais.push(nome);
+      }
+      const endpointAtual = /^https?:\/\//i.test(config.endpoint) && config.endpoint.includes('chave=')
+        ? config.endpoint
+        : DEFAULT_ENDPOINT;
+      config = { ...config, endpoint: endpointAtual, tecnicos: atuais.join('\n'), configVersao: CONFIG_VERSAO };
+      try { await chrome.storage.sync.set(config); } catch (e) { /* segue com cache */ }
+    }
+    configCache = normalizarConfig(config);
     return configCache;
   }
 
-  async function enviar() {
-    const config = await carregarConfig();
+  async function enviarInterno() {
+    if (Date.now() < proximaTentativaEm) return; // freio após falha
+    const config = normalizarConfig(await carregarConfig());
     if (!config.ativo) {
       await salvarDebug({ quando: new Date().toISOString(), motivo: 'extensao desativada no popup (ativo=false)' });
       return;
     }
     if (!String(config.endpoint).includes('chave=')) config.endpoint = DEFAULT_ENDPOINT;
-    const textoPagina = normalizar(document.body.innerText);
-    if (!textoPagina.includes('presencial antonio carlos') || !textoPagina.includes('nao solucionado')) {
+    if (!/^https?:\/\//i.test(config.endpoint) || config.endpoint.includes('URL_DO_SEU_APPS_SCRIPT') || config.endpoint.includes('SUA_CHAVE_AQUI')) {
+      await salvarDebug({ quando: new Date().toISOString(), motivo: 'configure a URL do Apps Script e a chave no popup da extensao' });
+      return;
+    }
+    const textoPagina = textoPaginaCompleto();
+    if (!ehFilaConfigurada()) {
       await salvarDebug({
         quando: new Date().toISOString(),
-        motivo: 'pagina ignorada: nao e a fila "presencial antonio carlos / nao solucionado"',
-        temGrupo: textoPagina.includes('presencial antonio carlos'),
+        motivo: 'pagina ignorada: nao e a fila do grupo configurado / nao solucionado',
+        temGrupo: textoPagina.includes(GRUPO_GLPI_NORMALIZADO),
         temNaoSolucionado: textoPagina.includes('nao solucionado'),
         url: location.href
       });
       return;
     }
+
+    // Alimentador unico de verdade (v2.3.0): so a aba lider le/envia.
+    // Antes souLider era forcado true e toda aba alimentava; uma aba
+    // antiga sem tecnicos novos zerava chamados da nova.
+    if (!(await garantirLideranca(config))) return;
 
     const tecnicosPermitidos = config.tecnicos
       .split(/\r?\n|,/)
@@ -245,15 +455,19 @@
     // "start=" da tela são de ordenação/filtro, não de paginação
     // (antes, 9 deles marcavam completo:false à toa).
     let totalNaFila = null;
-    const mTotal = document.body.innerText.match(/Exibindo\s+1\s+a\s+\d+\s+de\s+(\d+)/i);
+    const mTotal = document.body.innerText.match(/Exibindo\s+\d+\s+a\s+\d+\s+de\s+(\d+)/i);
     if (mTotal) totalNaFila = parseInt(mTotal[1], 10);
     let completo = true;
     let urls = [];
     if (totalNaFila === null || totalNaFila > todos.length) {
-      // Páginas extras só são buscadas de novo quando o total mudou
-      // ou o cache venceu (60s); senão, reutiliza os chamados em cache.
+      // Páginas extras são buscadas no máximo a cada 3 min, mesmo se o
+      // total da fila mudar no meio. Entre buscas, reutiliza o cache:
+      // a 1ª página continua fresca, as demais podem atrasar até 3 min.
       const agora = Date.now();
-      if (cachePaginas.total === totalNaFila && agora - cachePaginas.quando < PAGINACAO_CACHE_MS) {
+      if (cachePaginas.quando && agora - cachePaginas.quando < PAGINACAO_CACHE_MS) {
+        // Extras em cache podem estar velhos: leitura parcial, o
+        // servidor nao reconcilia sumidos com ela (v2.2.0).
+        completo = false;
         todos = todos.concat(cachePaginas.chamados);
       } else {
         urls = [...new Set([...document.querySelectorAll('a[href*="start="]')]
@@ -263,15 +477,22 @@
         const extras = [];
         for (const url of urls.slice(0, 20)) {
           try {
-            const resposta = await fetch(url, { credentials: 'include' });
+            const resposta = await buscarComTimeout(url, { credentials: 'include' }, 15000);
             if (!resposta.ok) throw new Error('pagina');
             const doc = new DOMParser().parseFromString(await resposta.text(), 'text/html');
             const daPagina = lerTabela(doc);
             if (!daPagina.chamados.length) throw new Error('vazia');
             extras.push(...daPagina.chamados);
-          } catch (e) { completo = false; }
+          } catch (e) {
+            // GLPI lento/falhando: para de buscar páginas e aciona o
+            // freio, em vez de tentar as 20 páginas em sequência.
+            completo = false;
+            registrarFalha();
+            break;
+          }
         }
         if (urls.length > 20) completo = false;
+        if (!urls.length) completo = false; // total maior que a pagina, sem links = parcial
         cachePaginas = { total: totalNaFila, quando: agora, chamados: extras };
         todos = todos.concat(extras);
       }
@@ -280,53 +501,127 @@
     todos = todos.map((c) => ({ ...c, tecnico: canonicalizarTecnico(c.tecnico, tecnicosCanonicos) }));
     const vistos = new Set();
     todos = todos.filter((c) => !vistos.has(c.numero) && vistos.add(c.numero));
-    let chamados = todos.filter((c) => normalizar(c.grupo).includes('presencial antonio carlos') && ['novo', 'em atendimento atribuido'].includes(normalizar(c.status)));
+    let chamados = todos.filter((c) => normalizar(c.grupo).includes(GRUPO_GLPI_NORMALIZADO) && ['novo', 'em atendimento atribuido'].includes(normalizar(c.status)));
     if (tecnicosPermitidos.length) {
       // Técnico vazio com status "Em atendimento (atribuído)" fica como
       // em atendimento sem técnico — não é descartado nem vira aguardando.
       chamados = chamados.filter((c) => !c.tecnico || tecnicosPermitidos.includes(normalizar(c.tecnico)));
     }
     const filaVazia = /nenhum item encontrado/i.test(document.body.innerText);
-    if (!chamados.length && !filaVazia) {
-      await salvarDebug({
-        quando: new Date().toISOString(), url: location.href,
-        motivo: 'nenhum chamado passou no filtro (nada enviado ao painel)',
-        cabecalhos: leitura.cabecalhos, mapa: leitura.mapa,
-        lidos: todos.slice(0, 10), tecnicosPermitidos,
-        completo, paginasExtras: urls.length
-      });
-      return;
-    }
+    // v2.3.4 (28/12/2026): tela vazia real do GLPI nao traz tabela nem
+    // "Exibindo 1 a X de Y" (totalNaFila fica null) e a leitura ia como
+    // parcial para sempre: chamado atendido/sumido nunca reconciliava.
+    // "Nenhum item encontrado" + 0 lidos + 0 filtrados e prova de fila
+    // vazia; o servidor ainda exige 2 leituras seguidas da mesma aba
+    // (>=15s) antes de marcar sumidos como solucionados.
+    const filaVaziaConfirmada = filaVazia && !todos.length && !chamados.length &&
+      (totalNaFila === null || totalNaFila === 0);
+    if (filaVaziaConfirmada) completo = true;
+    // Snapshot completo exige prova: total declarado pelo GLPI lido
+    // por inteiro, ou tela de fila vazia. Sem prova = parcial, e o
+    // servidor nao marca sumidos como solucionados (contadores
+    // zerando em 22/12/2026 vinham de snapshot parcial disfarcado).
+    if (completo && !filaVazia && (totalNaFila === null || todos.length < totalNaFila)) completo = false;
+    // v2.3.2: pagina tinha chamados mas nenhum passou no filtro = parcial,
+    // nunca snapshot completo vazio (zerava o painel na 2a leitura igual)
+    if (!chamados.length && todos.length) completo = false;
 
     await salvarDebug({
       quando: new Date().toISOString(), url: location.href,
       cabecalhos: leitura.cabecalhos, mapa: leitura.mapa,
       lidos: todos.slice(0, 10), filtrados: chamados.slice(0, 10),
-      tecnicosPermitidos, completo, paginasExtras: urls.length,
+      tecnicosPermitidos, completo, filaVazia, filaVaziaConfirmada, totalNaFila, paginasExtras: urls.length,
       totalLidos: todos.length, totalFiltrados: chamados.length
     });
 
-    const hash = JSON.stringify(chamados);
-    if (hash === lastHash) {
-      // Sem mudança na fila: heartbeat no máximo a cada 30s.
+    const id = await obterAlimentadorId();
+    const leituraEmCorpo = Date.now();
+    const enviarAoPainel = async (corpo, tentativa) => {
+      tentativa = tentativa || 0;
+      let resposta;
+      try {
+        resposta = await buscarComTimeout(config.endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ origem: 'extensao-glpi', alimentadorId: id, versaoExtensao: VERSAO_EXTENSAO, leituraEm: leituraEmCorpo, ...corpo })
+        }, 45000);
+      } catch (e) {
+        // Timeout/rede: tenta de novo (3s, 8s) antes do freio. O
+        // servidor ignora reconciliacao de leitura fora de ordem.
+        if (tentativa < 1) {
+          await new Promise((r) => setTimeout(r, 3000));
+          return enviarAoPainel(corpo, tentativa + 1);
+        }
+        throw e;
+      }
+      const textoResposta = await resposta.text().catch(() => '');
+      let dados = null;
+      try { dados = JSON.parse(textoResposta); } catch (e) { dados = null; }
+      await salvarDebug({
+        quando: new Date().toISOString(),
+        motivo: 'resposta do painel ao envio',
+        status: resposta.status,
+        ok: resposta.ok,
+        inicioResposta: String(textoResposta || '').slice(0, 200)
+      });
+      if (dados && dados.espera) {
+        souLider = false;
+        ultimaChecagemLideranca = Date.now();
+        await salvarDebug({
+          quando: new Date().toISOString(),
+          motivo: 'outro computador/aba assumiu como alimentador; esta aba fica em espera'
+        });
+        return false;
+      }
+      if (dados && dados.ocupado) return false; // servidor ocupado: reenvia no proximo ciclo, sem freio nem perder lideranca
+      if (!dados || dados.ok === false) { if (!corpo.heartbeat) registrarFalha(); return false; }
+      registrarSucesso();
+      // Servidor achou a queda suspeita e nao reconciliou: retorna
+      // false sem freio p/ a proxima leitura (30s) reenviar igual e
+      // confirmar (trava de duas leituras, v34/v2.2.0).
+      if (dados && dados.suspeito) return false;
+      return true;
+    };
+
+    const hash = JSON.stringify(chamados.map((x) => ({ ...x, slaProgresso: null, slaTexto: '' })));
+    // Reenvio completo a cada 2 min mesmo sem mudanca: se algo marcou
+    // chamado como solucionado por fora, o painel se autocorrige em
+    // vez de esperar o hash mudar (ex.: SLA % virar).
+    if (hash === lastHash && Date.now() - ultimoEnvioCompleto < REENVIO_COMPLETO_MS) {
+      // Sem mudança na fila: heartbeat no máximo a cada 60s (também
+      // renova a trava de alimentador único no servidor).
       if (Date.now() - ultimoHeartbeat < HEARTBEAT_MINIMO_MS) return;
       ultimoHeartbeat = Date.now();
-      await fetch(config.endpoint, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ origem: 'extensao-glpi', heartbeat: true }) });
+      try { await enviarAoPainel({ heartbeat: true }); }
+      catch (e) { /* heartbeat falho nao freia a leitura */ }
       return;
     }
-    lastHash = hash;
 
-    await fetch(config.endpoint, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ origem: 'extensao-glpi', snapshot: completo, chamados })
-    });
+    try {
+      if (await enviarAoPainel({ snapshot: completo, chamados, totalNaFila, totalLidos: todos.length, filaVaziaConfirmada })) { lastHash = hash; ultimoEnvioCompleto = Date.now(); }
+    } catch (e) {
+      registrarFalha();
+      await salvarDebug({
+        quando: new Date().toISOString(),
+        motivo: 'falha ao enviar ao painel; freio automático acionado',
+        erro: String(e && e.message || e)
+      });
+    }
+  }
+
+  // Um ciclo por vez: se o painel/GLPI demorar, o próximo ciclo não
+  // empilha em cima do anterior.
+  async function enviar() {
+    if (emExecucao) return;
+    emExecucao = true;
+    try { await enviarInterno(); } finally { emExecucao = false; }
   }
 
   async function agendar() {
-    const config = await carregarConfig();
-    const intervalo = Math.max(10, Number(config.intervaloSegundos) || INTERVALO_LEVE_SEGUNDOS) * 1000;
+    const config = normalizarConfig(await carregarConfig().catch(() => null));
+    // Modo leve: nunca ler mais rápido que a cada 30s, mesmo se um
+    // intervalo menor tiver ficado salvo de uma versão anterior.
+    const intervalo = Math.max(INTERVALO_LEVE_SEGUNDOS, Number(config.intervaloSegundos) || INTERVALO_LEVE_SEGUNDOS) * 1000;
     clearInterval(timer);
     timer = setInterval(() => enviar().catch(() => {}), intervalo);
     enviar().catch(() => {});
@@ -337,10 +632,11 @@
   // (antes, até o timer de recarga rodava em qualquer site).
   if (/ticket\.php|front\/|glpi/i.test(location.href) || /glpi/i.test(document.title)) {
     setInterval(() => {
-      const texto = normalizar(document.body.innerText);
-      if (texto.includes('presencial antonio carlos') && texto.includes('nao solucionado')) location.reload();
+      if (!souLider) return; // aba em espera não recarrega o GLPI
+      const texto = textoPaginaCompleto();
+      if (ehFilaConfigurada()) location.reload();
     }, RECARGA_MINUTOS * 60 * 1000);
-    chrome.storage.onChanged.addListener(() => { configCache = null; agendar(); });
-    agendar();
+    chrome.storage.onChanged.addListener(() => { configCache = null; agendar().catch(() => {}); });
+    agendar().catch(() => {});
   }
 })();

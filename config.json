@@ -1,0 +1,19 @@
+{
+  "nome": "Controle de Fila de Chamados — GLPI",
+  "versaoPainel": "v39",
+  "versaoExtensao": "2.3.4",
+  "grupoGlpiNormalizado": "seu grupo tecnico",
+  "tecnicos": [
+    "Técnico 01",
+    "Técnico 02",
+    "Técnico 03",
+    "Técnico 04",
+    "Técnico 05",
+    "Técnico 06",
+    "Técnico 07",
+    "Técnico 08",
+    "Técnico 09",
+    "Técnico 10",
+    "Técnico 11"
+  ]
+}

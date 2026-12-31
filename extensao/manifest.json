@@ -9,22 +9,26 @@
         "content.js"
       ],
       "matches": [
-        "<all_urls>"
+        "*://*/*ticket.php*",
+        "*://*/*glpi*"
       ],
       "run_at": "document_idle"
     }
   ],
-  "description": "Lê a tabela de chamados da tela do GLPI e envia para o painel no Google Apps Script.",
+  "description": "Modo leve: lê a fila do GLPI a cada 30s e alimenta o painel. Só uma aba/PC alimenta; as outras ficam em espera.",
   "host_permissions": [
     "https://script.google.com/*",
     "https://script.googleusercontent.com/*"
   ],
   "manifest_version": 3,
-  "name": "Fila GLPI - Controle de Chamados",
+  "name": "Fila GLPI (vez)",
   "permissions": [
     "storage",
     "activeTab",
     "scripting"
   ],
-  "version": "1.4.0"
+  "version": "2.3.4",
+  "background": {
+    "service_worker": "background.js"
+  }
 }

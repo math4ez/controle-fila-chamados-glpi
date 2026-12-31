@@ -1,28 +1,15 @@
-# Extensão Fila GLPI
+# Extensão Fila GLPI — v2.3.4 (modo leve)
 
-Lê a tabela de chamados da tela do GLPI e envia para o painel no Google Apps Script.
+Alimenta o painel de controle da fila com controle da vez. Lê a tela do GLPI já logada; nenhuma senha é guardada ou enviada.
 
-## Instalar no Chrome ou Edge
+## Instalar
+1. Carregue esta pasta em `chrome://extensions` com o modo desenvolvedor ligado ("Carregar sem compactação").
+2. Abra o popup e cole a URL do Apps Script publicado com a chave (`.../exec?chave=...`), confira intervalo (30s) e a lista de técnicos, e salve. Sem URL configurada, a extensão não envia nada.
+3. Configure o grupo em `GRUPO_GLPI_NORMALIZADO` no `content.js` (nome normalizado: minúsculas, sem acentos) igual ao `grupoGlpiNormalizado` do `config.json` da raiz.
+4. Abra a fila **Não solucionado** do seu grupo no GLPI e recarregue a página.
 
-1. Descompacte o pacote.
-2. Abra `chrome://extensions` ou `edge://extensions`.
-3. Ative o **Modo do desenvolvedor**.
-4. Clique em **Carregar sem compactação** e selecione a pasta `extensao-glpi-fila`.
-5. Abra a fila de chamados no GLPI e deixe a página aberta.
-6. Clique no ícone da extensão e confira a URL do Apps Script.
-7. Para contar só os técnicos da Antônio Carlos, escreva um nome por linha, igual aparece no GLPI.
-8. Salve e recarregue a página do GLPI.
-
-## Como funciona
-
-- A extensão procura uma tabela com coluna de número/ID do chamado.
-- Lê título, categoria, prioridade, status, técnico, abertura e atualização quando essas colunas aparecem.
-- Envia para o Apps Script a cada 15 segundos, ou no intervalo configurado (mínimo 10s).
-- Só envia de novo quando a tabela muda.
-- Chamados sem técnico continuam aparecendo na fila aguardando.
-
-## Limites
-
-- A página do GLPI precisa ficar aberta e logada.
-- Só enxerga os chamados visíveis na tela/busca atual. Se a fila tiver paginação, configure a busca para mostrar os chamados desejados.
-- Respeite as regras internas sobre extensão de navegador e envio de dados para o Google. Não use com dados reais sem autorização.
+## Comportamento
+- Leitura a cada 30s, recarga da aba líder a cada 2 min, paginação quando o total exige.
+- **Alimentador único:** só uma aba/computador envia; as demais esperam. Nunca deixe duas extensões ativas na mesma tela do GLPI.
+- Fila vazia real é enviada como leitura completa confirmada; o servidor ainda exige 2 leituras seguidas antes de concluir chamados sumidos.
+- O popup mostra a última leitura (debug) com `completo`, `filaVaziaConfirmada` e totais — não compartilhe o debug fora da equipe, ele pode conter a URL com a chave.

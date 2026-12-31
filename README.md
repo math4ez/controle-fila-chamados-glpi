@@ -1,100 +1,76 @@
 # Controle de Fila de Chamados — GLPI
 
-Painel de controle de fila de chamados de suporte N2, criado para uma operação real no TRT1-RJ, sem acesso à API do GLPI. O projeto está em uso real; esta versão pública é **sanitizada**: chave de acesso, URL do painel, nomes dos técnicos e dados reais de chamados foram removidos e substituídos por placeholders (`SUA_CHAVE_AQUI`, `URL_DO_SEU_APPS_SCRIPT`, Técnico 1/2/3).
+Painel de controle da fila de chamados de suporte N2, em uso real com uma equipe de 11 técnicos, criado sem acesso à API do GLPI. Versão atual: **painel v39 + extensão v2.3.4**.
 
-> O painel real é privado (acesso por chave no link), por isso não há demo pública. O código aberto aqui é o mesmo desenho do sistema em uso, sem segredos nem dados da operação.
+> Esta versão pública é **genericizada e sanitizada**: técnicos viraram Técnico 01–11, o grupo virou `seu grupo tecnico` (configurável) e chave/URL são placeholders (`SUA_CHAVE_AQUI`, `URL_DO_SEU_APPS_SCRIPT`). O painel real é privado, com acesso por chave no link — por isso **não há demo pública**. Os prints abaixo usam dados fictícios.
 
-## Prints (dados fictícios)
-
-### Painel principal
-![Painel principal de controle da fila GLPI](docs/prints/controle-fila-glpi.svg)
-
-### Modo TV
-![Modo TV em tempo real](docs/prints/controle-fila-glpi-tv.svg)
-
-### Relatório da operação
-![Relatório de 7 e 30 dias](docs/prints/controle-fila-glpi-relatorio.svg)
+![Painel principal com dados fictícios](docs/prints/controle-fila-glpi.svg)
+![Modo TV com dados fictícios](docs/prints/controle-fila-glpi-tv.svg)
+![Relatório da operação com dados fictícios](docs/prints/controle-fila-glpi-relatorio.svg)
 
 ## O que faz
 
-Uma extensão de navegador lê a tela da fila do GLPI e envia os chamados para um painel em Google Apps Script, que mostra fila, carga por técnico, SLA, histórico diário e relatórios. O painel é somente leitura: o GLPI continua sendo a fonte da verdade.
+Uma extensão Chromium lê a tela da fila do GLPI a cada **30 segundos** e alimenta um painel em Google Apps Script + Sheets: aguardando, em atendimento, concluídos hoje, SLA vencido, carga por técnico, lista de chamados, modo TV, relatório de 7/30 dias e — o coração do projeto — o **controle da vez** da equipe. O GLPI continua sendo a fonte da verdade; o painel nunca escreve no GLPI.
 
-## Como funciona
+## Regra da vez
 
-1. A página da fila do GLPI fica aberta e logada (pode ser em outra guia).
-2. A extensão lê a tabela a cada **15 segundos**, recarrega a página a cada **5 minutos** e lê **todas as páginas** da fila (páginas extras só são buscadas de novo quando o total da fila mudar ou após 60s).
-3. Os chamados são enviados ao Apps Script, gravados numa planilha do Google sem duplicar (chave: número do chamado) e exibidos no painel, que se atualiza a cada 10 segundos.
-4. Todo dia às **0h05**, os chamados são arquivados na aba `HistoricoDiario` e o painel começa zerado.
+- **Último a chegar atende primeiro** (`Cheguei` entra em 1º), para equilibrar o dia com quem chegou cedo.
+- Só o **1º da vez**, ao assumir um chamado, gira para o fim; a ordem dos demais não muda.
+- Quem assume **fora da vez** mantém a posição e ganha crédito **“já atendeu”**; ao chegar em 1º, é pulado automaticamente, consumindo o crédito.
+- **Pausar/Voltar** guarda e restaura a posição; transferência e **Desfazer** reconstroem a fila por replay de eventos.
+- Sugestões/previsões nunca reordenam a vez.
 
-## Regras
+## Confiabilidade da leitura
 
-- Só lê a fila **Não solucionado** do grupo técnico configurado. Outro grupo ou a fila dos solucionados: a tela é ignorada.
-- Só aceita status **Novo** ou **Em atendimento (atribuído)**.
-- Chamado sem técnico entra em **aguardando**; com técnico, só conta se o nome estiver na lista configurada na extensão.
-- Quando o chamado some da tela após solucionado, conta **1 concluído** para o técnico, e a hora em que sumiu é a hora da solução.
-- Chamado solucionado que volta para a fila aparece como **Reaberto** e não duplica o concluído se sumir de novo.
-- Parado sem técnico: aguardando há **4h ou mais**.
-- Se alguma página da fila falhar na leitura, atualiza o que viu, mas **não marca nada como concluído** naquela leitura.
-- Se passar de **2 minutos** sem leitura, o painel mostra alerta de tela sem atualizar.
+- **Alimentador único:** só uma aba/computador alimenta o painel (trava com expiração no servidor); as demais esperam sem pesar no GLPI. Nunca deixe duas extensões ativas na mesma tela.
+- **Leitura segura:** chamado que some da tela só vira concluído na **2ª leitura seguida** da mesma aba (confirmação por chamado). Leitura parcial nunca marca concluído; leitura fora de ordem não reconcilia.
+- **Fila vazia real** (“Nenhum item encontrado” + 0 lidos) é leitura completa desde a extensão v2.3.4, ainda sujeita às 2 leituras.
+- Lock único no `doPost`, freio automático com retries na extensão e debug no popup (`completo`, `filaVaziaConfirmada`, `totalNaFila`).
 
-### SLA
+## Estrutura
 
-- SLA copiado do GLPI: a extensão lê o prazo e o % da coluna “Tempo interno para solução + Progresso” (ex.: prazo 14-12-2026 11:02, 49%). O painel mostra só o % do GLPI, igual ao GLPI, e marca vencido depois do prazo. Sem % do GLPI, mostra o tempo restante; sem prazo no GLPI, usa a estimativa antiga: alta 30 min, média 240 min, seg–sex 7h–18h. Não há chamados de prioridade baixa nesta operação.
+- `src/` — 8 módulos do servidor (fonte para edição); `node build.js` gera `apps-script/Code.gs`.
+- `apps-script/` — `Code.gs` gerado + `Index.html` (painel, modo TV, relatório), prontos para colar no Apps Script.
+- `extensao/` — extensão Chromium alimentadora (content script, service worker, popup).
+- `testes/` — 6 suítes, **123 verificações**: `node testes/rodar-todos.js` valida a sincronia `src/` × `Code.gs` e roda tudo.
+- `config.json` — versões, grupo e lista de técnicos de referência. `docs/DOCUMENTACAO.md` e `ARQUITETURA.md` detalham regras e desenho.
 
-### Alertas de alta prioridade
-- Chamado de **alta prioridade com SLA a partir de 80%** (ou vencido) sobe para o topo da lista, pisca em vermelho e ganha selo **URGENTE**.
-- **Som no modo TV** (e com o botão “Som” no cabeçalho): 2 tons diferentes quando um chamado de alta prioridade cai na fila e 3 bipes quando um chamado de alta prioridade entra em risco (≥80%), no máximo 1 vez por minuto por chamado. O som só ativa após um clique, por exigência do navegador.
-- O modo TV também mostra um banner vermelho com os chamados de alta prioridade em risco.
+## Como adaptar
 
-### Painel
+1. Crie um projeto no Google Apps Script, cole `apps-script/Code.gs` e `apps-script/Index.html` (arquivo HTML chamado `Index`).
+2. Troque `SUA_CHAVE_AQUI` no `CONFIG` por uma chave secreta sua, ajuste pasta/planilha se quiser e publique como aplicativo da Web.
+3. Configure sua equipe e seu grupo: lista de técnicos em `config.json`, `src/02-vez.gs`, `apps-script/Index.html`, `extensao/content.js` e `extensao/popup.js`; grupo normalizado em `GRUPO_GLPI_NORMALIZADO` (`extensao/content.js`) e `grupoGlpiNormalizado` (`config.json`). Rode `node build.js` e `node testes/rodar-todos.js` depois de editar `src/`.
+4. Carregue `extensao/` em `chrome://extensions` (modo desenvolvedor), cole no popup a URL publicada com `?chave=...` e deixe a fila **Não solucionado** do seu grupo aberta e logada.
 
-- Cards: Aguardando, Em atendimento, Concluídos hoje e SLA vencido (layout igual aos prints do portfólio).
-- Carga por técnico com barras, lista de chamados com busca, filtro e rolagem própria (colunas Número, Título, Status e SLA), exportação CSV, botão Relatório e botão discreto **Novo dia (resetar)** no rodapé.
-- **Modo TV**: tela cheia com gráfico de rosca (donut) com o total no centro e legenda (aguardando, em atendimento, concluídos hoje e SLA vencido) à esquerda e chamados por técnico com barras à direita, atualizando em tempo real.
-- **Relatório da operação** em tela própria de 7 ou 30 dias: 4 cards (total no período, concluídos, SLA cumprido %, tempo médio), gráfico de chamados por dia, por técnico, horário de pico e categorias.
-
-## Estrutura do repositório
-
-- `apps-script/` — `Code.gs` (regras, planilha, histórico e relatórios) e `Index.html` (painel).
-- `extensao/` — extensão Chromium (Chrome, Edge, Brave e Opera) que lê a tela do GLPI.
-- `docs/DOCUMENTACAO.md` — documentação completa das regras.
-- `docs/prints/` — ilustrações fictícias das telas do painel, modo TV e relatório.
-
-## Como adaptar para a sua operação
-
-1. Crie um projeto no Google Apps Script, cole `apps-script/Code.gs` e `apps-script/Index.html` (como arquivo HTML chamado `Index`).
-2. Troque `SUA_CHAVE_AQUI` no `Code.gs` por uma chave secreta sua e publique como aplicativo da Web.
-3. Na extensão, troque `URL_DO_SEU_APPS_SCRIPT?chave=SUA_CHAVE_AQUI` pela URL publicada com a sua chave, ajuste a lista de técnicos e troque `seu grupo tecnico` em `content.js` pelo nome normalizado do seu grupo no GLPI.
-4. Carregue a pasta `extensao/` em `chrome://extensions` (modo desenvolvedor) e deixe a fila do GLPI aberta e logada.
-
-Respeite as regras internas da sua organização sobre extensões de navegador e envio de dados. Não use com dados reais sem autorização.
+Respeite as regras internas da sua organização sobre extensões e envio de dados. Não use com dados reais sem autorização.
 
 ## As seis perguntas
 
 ### 1) Como foi moldado o banco de dados?
-Planilha do Google com abas `Chamados`, `Historico`, `Importacoes` e `HistoricoDiario`. Cada chamado é uma linha, chave pelo número, sem duplicar. O histórico diário guarda um registro por chamado por dia, arquivado às 0h05 com trava e deduplicação.
+Google Sheets criado pelo próprio script, uma aba por responsabilidade: `Chamados` (foto atual, chave pelo número, com SLA prazo/progresso), `Vez` e `VezEventos` (estado e eventos da vez, com replay para desfazer), `Historico`/`VezHistorico` (auditoria), `AjustesCarga` (ajuste manual como diferença sobre a contagem automática), `Importacoes` e `HistoricoDiario`/`AjustesHistorico` (arquivo do dia para relatórios). Propriedades do script guardam ID da planilha, última leitura, versão do estado e trava do alimentador.
 
 ### 2) Como foi resolvida a parte de autenticação?
-Sem login de usuário no painel: acesso por chave secreta no link, exigida tanto para abrir o painel quanto para a extensão enviar dados. A sessão do GLPI é a do próprio técnico, na tela aberta. Nesta versão pública a chave é o placeholder `SUA_CHAVE_AQUI`.
+Painel e envios da extensão exigem a chave secreta no link (`?chave=...`), conferida no Apps Script; sem ela, acesso negado. Nenhuma senha do GLPI é guardada: a extensão lê a tela de quem já está logado. Limite conhecido: quem tem o link pode operar o painel pela equipe.
 
 ### 3) Como foram integrados os serviços externos?
-Sem API do GLPI (sem acesso): a extensão lê a tela da fila no navegador, usando a sessão logada, e envia os dados ao Apps Script. Também aceita CSV exportado do GLPI salvo numa pasta do Drive, importado a cada 1 minuto.
+Sem API do GLPI: a extensão lê o DOM da fila no navegador a cada 30s (paginação quando necessário, recarga da aba líder a cada 2 min) e envia JSON ao Apps Script pelo service worker. O Apps Script grava no Sheets, aplica as regras da vez e serve o painel, que consulta novidades a cada 10s. Também há importação de CSV do GLPI via pasta do Drive.
 
 ### 4) Como foram tratados os erros?
-Leitura incompleta de páginas não marca concluídos; alerta de tela congelada após 2 minutos sem leitura; arquivamento com trava e deduplicação; reabertos marcados sem duplicar concluído; chave inválida recusa acesso e envios.
+Leitura segura com confirmação em 2 leituras por chamado; parcial nunca conclui; fora de ordem não reconcilia; lock único no `doPost` retornando “ocupado” sem gravar pela metade; alimentador único contra abas concorrentes; freio/retries e debug na extensão; correção manual onde a automação pode errar (ajuste de carga, subir/descer, “É a vez dele”, desfazer).
 
 ### 5) Como foi estruturado o projeto e por quê?
-Três peças simples e baratas: extensão Chromium (leitura), Apps Script (regras e painel) e planilha (dados). Sem servidor próprio, porque a operação não tinha acesso à API nem infraestrutura para hospedar. O painel é somente leitura para nunca divergir do GLPI.
+Três peças sem servidor próprio: extensão Chromium (coleta), Apps Script (regras + painel) e Sheets (dados) — porque a operação não tinha API nem hospedagem. O servidor é editado em 8 módulos em `src/` e concatenado em um `Code.gs` único, que é o formato que o Apps Script publica; testes rodam fora do Apps Script com Node.
 
 ### 6) Como foi utilizada a IA dentro desse software?
-Não há IA no software: é automação determinística e regra de negócio. A IA foi usada no desenvolvimento, não na operação.
+Não há IA em produção: é automação determinística e regra de negócio (vez, crédito, SLA copiado do GLPI). IA foi usada no desenvolvimento, testes e documentação, com validação em operação real antes de promover versão. Base de conhecimento/IA sobre os chamados é visão futura, dependente de acesso à API — não está no ar.
 
 ## Limitações conhecidas
 
-- Depende da tela do GLPI aberta e logada; mitigado com recarregamento a cada 5 minutos e alerta de tela congelada.
-- Chamado que some da tela conta como concluído, mesmo se foi transferido de grupo ou excluído.
-- Dados numa conta pessoal do Google; backup diário da planilha na pasta Backups do Drive, mantendo as últimas 30 cópias. Para virar ferramenta oficial, precisaria de API do GLPI e hospedagem própria.
+- Depende da tela do GLPI aberta e logada numa aba; mitigado com recarga automática e alerta de leitura velha.
+- Chamado que some da fila conta como concluído mesmo se foi transferido de grupo ou excluído (confirmado em 2 leituras).
+- Dados numa conta Google; para virar ferramenta oficial, precisaria de API do GLPI e hospedagem própria.
+- Sem demo pública: o painel real contém dados da operação e fica atrás da chave.
 
-## Licença
+## Direitos
 
-© 2026 Matheus Brasil. Todos os direitos reservados. Este código é disponibilizado apenas para visualização no portfólio; não é permitido copiar, usar, modificar ou redistribuir sem autorização prévia.
+© 2026 Matheus Brasil. Todos os direitos reservados. Código disponibilizado apenas para visualização no portfólio; não é permitido copiar, usar, modificar ou redistribuir sem autorização prévia. Sem licença de uso.
