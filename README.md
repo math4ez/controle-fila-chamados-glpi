@@ -2,11 +2,22 @@
 
 Painel de controle da fila de chamados de suporte N2, em uso real com uma equipe de 11 técnicos, criado sem acesso à API do GLPI. Versão atual: **painel v39 + extensão v2.3.4**.
 
-> Esta versão pública é **genericizada e sanitizada**: técnicos viraram Técnico 01–11, o grupo virou `seu grupo tecnico` (configurável) e chave/URL são placeholders (`SUA_CHAVE_AQUI`, `URL_DO_SEU_APPS_SCRIPT`). O painel real é privado, com acesso por chave no link — por isso **não há demo pública**. Os prints abaixo usam dados fictícios.
+> Esta versão pública é **genericizada e sanitizada**: técnicos viraram Técnico 01–11, o grupo virou `seu grupo tecnico` (configurável) e chave/URL são placeholders (`SUA_CHAVE_AQUI`, `URL_DO_SEU_APPS_SCRIPT`). O painel real é privado, com acesso por chave no link — por isso **não há demo pública**. Os prints abaixo são da **interface real** do painel, renderizada com dados de exemplo anonimizados.
 
-![Painel principal com dados fictícios](docs/prints/controle-fila-glpi.svg)
-![Modo TV com dados fictícios](docs/prints/controle-fila-glpi-tv.svg)
-![Relatório da operação com dados fictícios](docs/prints/controle-fila-glpi-relatorio.svg)
+### Painel principal
+![Interface real do painel principal com dados de exemplo: indicadores, vez de atender, chamados com SLA e carga por técnico](docs/prints/painel-glpi-principal.webp)
+
+### Automação da vez
+![Detalhe da vez com dados de exemplo: próximo destacado, já atendeu com previsão de pulo, pausado e quem ainda não chegou](docs/prints/painel-glpi-vez.webp)
+
+### Gerenciar equipe
+![Gerenciar equipe e histórico da vez, interface real com dados de exemplo](docs/prints/painel-glpi-equipe.webp)
+
+### Modo TV
+![Modo TV com dados de exemplo: próximo a atender, sequência, alerta de SLA, donut do dia e chamados por técnico](docs/prints/painel-glpi-tv.webp)
+
+### Relatório de 7 dias
+![Relatório de 7 dias com dados de exemplo: totais, SLA cumprido, tempo médio, chamados por dia, pico e por técnico](docs/prints/painel-glpi-relatorio.webp)
 
 ## O que faz
 
